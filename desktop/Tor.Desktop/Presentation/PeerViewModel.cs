@@ -315,7 +315,7 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
         {
             profile!.SaveRecoveryCopy(identity!);
             hasRecoveryCopy = true;
-            RecoveryNotice = "Protected recovery copy saved for this Windows user.";
+            RecoveryNotice = "Protected recovery copy saved in your private profile.";
         }
         catch (Exception error) when (ProfileFailure(error))
         { RecoveryNotice = "The recovery copy could not be saved. The existing identity was preserved."; }

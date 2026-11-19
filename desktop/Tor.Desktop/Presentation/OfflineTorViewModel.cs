@@ -5,7 +5,7 @@ using TorManager.Desktop.Services;
 
 namespace TorManager.Desktop.Presentation;
 
-/// <summary>Projects one Windows session service subscription onto the UI dispatcher.</summary>
+/// <summary>Projects one Tor session service subscription onto the UI dispatcher.</summary>
 internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
 {
     private readonly IOfflineTorService _service;

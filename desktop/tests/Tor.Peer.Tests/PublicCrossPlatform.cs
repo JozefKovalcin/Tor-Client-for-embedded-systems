@@ -45,6 +45,7 @@ internal static partial class PublicTor
                     await CheckPublicationAsync(onion, round == 0 ? "initial" : "restored", token);
                     Publish(coordination, "onion-" + round, onion.Address.Host);
                     await CrossExchangeAsync(round, cancellation => onion.AcceptAsync(cancellation), isHost: true, token);
+                    Publish(coordination, "host-receipt-" + round, "verified");
                 }
                 await StopVerifiedAsync(host, pid, token);
             }
@@ -63,6 +64,9 @@ internal static partial class PublicTor
                 var transport = client.GetPeerTransport() ?? throw new CheckFailed("Client SOCKS transport unavailable.");
                 await CrossExchangeAsync(round, cancellation => PeerConnection.ConnectAsync(transport, address,
                     identity, remotePin, cancellation), isHost: false, token);
+                // Keep the originating Tor alive until the host has read the close frame.
+                Check.That(await ReadMarkerAsync(coordination, "host-receipt-" + round, token) == "verified",
+                    "The host did not confirm the exchange and authenticated close.");
             }
             await StopVerifiedAsync(client, pid, token);
         }
@@ -81,22 +85,25 @@ internal static partial class PublicTor
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromSeconds(190));
+            var stage = "connect";
             try
             {
                 await using var peer = await connect(deadline.Token);
+                stage = "transfer";
                 var content = new string(isHost ? 'H' : 'C', 4096) + round;
                 var other = new string(isHost ? 'C' : 'H', 4096) + round;
                 await peer.SendAsync(content, deadline.Token);
                 Check.That(await peer.ReceiveAsync(deadline.Token) == other, "Payload integrity mismatch.");
+                stage = "authenticated close";
                 if (!isHost) await peer.CloseAsync();
                 else Check.That(await peer.ReceiveAsync(deadline.Token) is null, "The client did not complete the authenticated close.");
                 Console.WriteLine($"PASS round {round + 1} mutual TLS and exact payload in both directions.");
                 return;
             }
-            catch (Exception error) when (attempt == 0 && !token.IsCancellationRequested &&
-                error is IOException or SocketException or AuthenticationException or OperationCanceledException)
+            catch (Exception error) when (error is IOException or SocketException or AuthenticationException or OperationCanceledException)
             {
-                Console.WriteLine($"Retrying round {round + 1} after {error.GetType().Name}.");
+                Console.WriteLine($"Round {round + 1} {stage} attempt {attempt + 1} failed ({FailureCode(error)}).");
+                if (attempt != 0 || token.IsCancellationRequested) throw;
             }
         }
     }

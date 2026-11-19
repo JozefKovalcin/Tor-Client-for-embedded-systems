@@ -232,7 +232,7 @@
                 <Button Content="Create local peer identity" Command="{Binding CreateIdentityCommand}" />
                 <Expander Header="Local TLS identity recovery" IsVisible="{Binding HasPrivateProfile}">
                   <StackPanel Spacing="8">
-                    <TextBlock Classes="muted" Text="Keep a DPAPI-protected copy for this Windows account so you can restore the same local certificate."
+                    <TextBlock Classes="muted" Text="Keep a protected copy in your private profile so you can restore the same local certificate."
                                TextWrapping="Wrap" />
                     <Button Content="Save protected recovery copy" Command="{Binding SaveRecoveryCommand}" />
                     <CheckBox Content="I confirm recovery of the original local TLS identity"
