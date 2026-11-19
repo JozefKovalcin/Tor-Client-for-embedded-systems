@@ -26,6 +26,40 @@ if (OperatingSystem.IsWindows() && args is ["--private-peer-ui", var freshPeer])
     Console.WriteLine($"{passed} Windows peer workflow assertions PASS");
     return;
 }
+if (OperatingSystem.IsLinux() && args is ["--linux-install-lifetime"])
+{
+    var developerFixture = Path.Combine(AppContext.BaseDirectory, "developer");
+    if (Directory.Exists(developerFixture)) throw new InvalidOperationException("Use a fresh test publish directory.");
+    var module = Directory.CreateDirectory(Path.Combine(developerFixture, "scripts", "native_linux"));
+    File.WriteAllText(Path.Combine(module.FullName, "manager.py"), """
+        import pathlib, sys, time
+        print('[phase] installing fixture package', file=sys.stderr, flush=True)
+        deadline = time.monotonic() + 10
+        while not pathlib.Path('release-install').exists():
+            if time.monotonic() >= deadline:
+                sys.exit('Installer fixture timed out')
+            time.sleep(.01)
+        print('{"status":"PASS","exitCode":0,"reason":"fixture finished"}')
+        """);
+    var lifetime = new DeveloperViewModel(new ImmediateDispatcher(), null);
+    var admitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    lifetime.PropertyChanged += (_, change) =>
+    {
+        if (change.PropertyName == nameof(lifetime.Log) && lifetime.Log.Contains("installing fixture package", StringComparison.Ordinal))
+            admitted.TrySetResult();
+    };
+    using var plan = JsonDocument.Parse("""{"status":"AVAILABLE","approvalSha256":"fixture"}""");
+    lifetime.ReadInstallPlan(plan.RootElement);
+    lifetime.InstallConfirmed = true;
+    lifetime.InstallCommand.Execute(null);
+    await admitted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    var closing = lifetime.CloseAsync();
+    Check(!closing.IsCompleted, "closing waits for an admitted installer");
+    File.WriteAllText(Path.Combine(developerFixture, "release-install"), "finish");
+    await closing.WaitAsync(TimeSpan.FromSeconds(10));
+    Check(lifetime.Status.Contains("exit 0", StringComparison.Ordinal), "closing retains the actual installer exit status");
+    return;
+}
 var feed = new SimulationTaskFeed();
 Check(feed.InitialTasks.Select(x => x.State).ToHashSet().SetEquals(new[] { "queued", "running", "cancelling", "cancelled", "succeeded", "failed", "blocked", "interrupted" }), "all eight task states displayed");
 Check(feed.Dependencies.Select(x => x.Status).ToHashSet().SetEquals(new[] { "AVAILABLE", "MISSING", "INCOMPATIBLE", "UNKNOWN", "BLOCKED" }), "all five dependency classifications preserved");
@@ -61,6 +95,18 @@ if (OperatingSystem.IsWindows())
         "Windows scan reports missing Python and official remediation without launching the adapter");
 }
 await developer.CloseAsync();
+var approvals = new DeveloperViewModel(new ImmediateDispatcher(), null);
+using (var installation = JsonDocument.Parse("""{"status":"AVAILABLE","approvalSha256":"reviewed-plan"}"""))
+{
+    approvals.ReadInstallPlan(installation.RootElement);
+    approvals.Confirmed = true;
+    Check(!approvals.InstallCommand.CanExecute(null), "compilation confirmation cannot approve package installation");
+    approvals.InstallConfirmed = true;
+    Check(approvals.InstallCommand.CanExecute(null), "fresh package plan and separate confirmation enable installation");
+    approvals.ReadInstallPlan(installation.RootElement);
+    Check(!approvals.InstallConfirmed && !approvals.InstallCommand.CanExecute(null), "replacing the package plan consumes confirmation");
+}
+await approvals.CloseAsync();
 var failed = feed.InitialTasks.Single(x => x.State == "failed");
 Check(failed.RawExitCode == 17 && failed.Detail.Contains("17"), "failed raw exit retained");
 var interrupted = feed.InitialTasks.Single(x => x.State == "interrupted");

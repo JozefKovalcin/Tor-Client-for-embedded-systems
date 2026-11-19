@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 
-from . import executor, packaging, preflight
+from . import executor, install, packaging, preflight
 
 
 RUN_ID = re.compile(r"run-[0-9a-f]{32}")
@@ -123,6 +123,10 @@ def smoke(run, digest, source, cancel):
 
 
 def operation(args, cancelled):
+    if args.action == "plan-install":
+        return install.installation_plan()
+    if args.action == "install":
+        return install.install(args.approval, cancelled)
     source, workspace = Path(args.source), Path(args.workspace)
     if not source.is_absolute() or not workspace.is_absolute():
         raise ValueError("Use absolute native Linux paths")
@@ -156,7 +160,7 @@ def operation(args, cancelled):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("scan", "build", "list", "smoke", "export"))
+    parser.add_argument("action", choices=("scan", "build", "list", "smoke", "export", "plan-install", "install"))
     for name in ("source", "workspace", "cache", "run", "approval"):
         parser.add_argument("--" + name, default="")
     args = parser.parse_args()

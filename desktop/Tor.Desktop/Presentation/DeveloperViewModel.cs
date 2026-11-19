@@ -27,7 +27,9 @@ internal sealed class DeveloperViewModel : ObservableModel
     private string _linuxRun = "";
     private string _status = "Preflight has not run.", _report = "", _planDetails = "", _log = "";
     private string? _approval;
+    private string? _installApproval;
     private bool _confirmed, _ready, _closed;
+    private bool _installConfirmed;
     private DeveloperBuild? _selected, _compareWith;
     private CancellationTokenSource? _cancellation, _refresh;
     private Task? _active;
@@ -59,7 +61,12 @@ internal sealed class DeveloperViewModel : ObservableModel
     public bool Confirmed
     {
         get => _confirmed;
-        set { if (Set(ref _confirmed, value)) { InstallCommand.Invalidate(); BuildCommand.Invalidate(); } }
+        set { if (Set(ref _confirmed, value)) BuildCommand.Invalidate(); }
+    }
+    public bool InstallConfirmed
+    {
+        get => _installConfirmed;
+        set { if (Set(ref _installConfirmed, value)) InstallCommand.Invalidate(); }
     }
     public bool ApproveRuntime { get => _approveRuntime; set { if (Set(ref _approveRuntime, value)) ActivateCommand.Invalidate(); } }
     public AsyncCommand ScanCommand { get; }
@@ -87,8 +94,8 @@ internal sealed class DeveloperViewModel : ObservableModel
             _sources = Path.Combine(home, "tor-sources");
         }
         ScanCommand = RunCommand(WindowsDeveloperAction.Scan);
-        PlanCommand = RunCommand(WindowsDeveloperAction.PlanInstall, () => IsWindows);
-        InstallCommand = RunCommand(WindowsDeveloperAction.Install, () => IsWindows && Confirmed && _approval is not null);
+        PlanCommand = RunCommand(WindowsDeveloperAction.PlanInstall);
+        InstallCommand = RunCommand(WindowsDeveloperAction.Install, () => InstallConfirmed && _installApproval is not null);
         BuildCommand = RunCommand(WindowsDeveloperAction.Build, () => _ready && (!IsLinux || Confirmed));
         ListCommand = RunCommand(WindowsDeveloperAction.List);
         SmokeCommand = RunCommand(WindowsDeveloperAction.Smoke, () => Selected?.State == "BUILT");
@@ -131,17 +138,21 @@ internal sealed class DeveloperViewModel : ObservableModel
         Log = "";
         if (action == WindowsDeveloperAction.Scan)
         {
-            _ready = false;
-            _approval = null;
-            Confirmed = false;
-            DependencyGroups = [];
-            _linuxRun = "run-" + Guid.NewGuid().ToString("N");
-            var result = await LinuxDeveloperRunner.RunAsync("scan", SourceCheckout, Workspace, Sources, _linuxRun, "", AppendLog, token);
-            ReadDependencies(result.GetProperty("preflight").GetProperty("checks"), windows: false);
-            _ready = result.GetProperty("readyForExecution").GetBoolean();
-            _approval = _ready ? result.GetProperty("executionInputSha256").GetString() : null;
-            Status = _ready ? "Preflight AVAILABLE · approve the input digest to compile." : "Preflight BLOCKED.";
-            Report = Format(result);
+            ResetInstallApproval();
+            await ScanLinuxAsync(token);
+            return;
+        }
+        if (action == WindowsDeveloperAction.PlanInstall)
+        {
+            ResetInstallApproval();
+            ReadInstallPlan(await LinuxDeveloperRunner.RunAsync("plan-install", SourceCheckout, Workspace, Sources, "", "", AppendLog, token));
+            return;
+        }
+        if (action == WindowsDeveloperAction.Install)
+        {
+            var approval = _installApproval ?? throw new InvalidOperationException("Review a current installation plan first.");
+            ResetInstallApproval();
+            await InstallLinuxAsync(approval, token);
             return;
         }
         if (action == WindowsDeveloperAction.Export)
@@ -173,18 +184,55 @@ internal sealed class DeveloperViewModel : ObservableModel
         if (headline is not null) Status = headline;
     }
 
+    private async Task ScanLinuxAsync(CancellationToken token)
+    {
+        _ready = false;
+        _approval = null;
+        Confirmed = false;
+        DependencyGroups = [];
+        Report = "";
+        _linuxRun = "run-" + Guid.NewGuid().ToString("N");
+        var result = await LinuxDeveloperRunner.RunAsync("scan", SourceCheckout, Workspace, Sources, _linuxRun, "", AppendLog, token);
+        ReadDependencies(result.GetProperty("preflight").GetProperty("checks"), windows: false);
+        _ready = result.GetProperty("readyForExecution").GetBoolean();
+        _approval = _ready ? result.GetProperty("executionInputSha256").GetString() : null;
+        Status = _ready ? "Preflight AVAILABLE · approve the input digest to compile." : "Preflight BLOCKED.";
+        Report = Format(result);
+    }
+
+    private async Task InstallLinuxAsync(string approval, CancellationToken token)
+    {
+        _ready = false;
+        Confirmed = false;
+        var result = await LinuxDeveloperRunner.RunAsync("install", SourceCheckout, Workspace, Sources, "", approval, AppendLog, token);
+        var outcome = $"Install · {Text(result, "status")} · {Text(result, "reason")}";
+        if (result.GetProperty("exitCode") is { ValueKind: JsonValueKind.Number } exit && exit.TryGetInt32(out var code))
+            outcome += $" · exit {code}";
+        Status = outcome;
+        if (_closed) return;
+        using var refresh = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        _refresh = refresh;
+        try
+        {
+            await ScanLinuxAsync(refresh.Token);
+            Status = outcome + " · dependencies rescanned";
+        }
+        catch (Exception error) when (error is OperationCanceledException or IOException or JsonException or System.ComponentModel.Win32Exception)
+        {
+            Status = outcome + " · refresh failed";
+            Report = error.Message;
+        }
+        finally { _refresh = null; }
+    }
+
     [SupportedOSPlatform("windows")]
     private async Task RunWindowsAsync(WindowsDeveloperAction action, CancellationToken token)
     {
-        var spec = new WindowsDeveloperCommand(action, Profile, Sources, Workspace, _approval, Selected?.Id);
+        var spec = new WindowsDeveloperCommand(action, Profile, Sources, Workspace, _installApproval, Selected?.Id);
         Status = $"Running {action}…";
         Log = "";
         if (action is WindowsDeveloperAction.Scan or WindowsDeveloperAction.PlanInstall or WindowsDeveloperAction.Install)
-        {
-            _approval = null;
-            Confirmed = false;
-            PlanDetails = "";
-        }
+            ResetInstallApproval();
         if (action == WindowsDeveloperAction.Scan) _ready = false;
         if (action == WindowsDeveloperAction.Export)
         {
@@ -313,15 +361,29 @@ internal sealed class DeveloperViewModel : ObservableModel
         }
         else if (spec.Action == WindowsDeveloperAction.PlanInstall)
         {
-            if (Text(data, "status") == "AVAILABLE") _approval = Text(data, "approvalSha256");
-            Status = "Installation plan · " + Text(data, "status");
-            PlanDetails = Format(data);
+            ReadInstallPlan(data);
         }
         else
         {
             ReadBuilds(data, selectNewestBuild ? null : Selected?.Id);
         }
         return true;
+    }
+
+    internal void ReadInstallPlan(JsonElement data)
+    {
+        ResetInstallApproval();
+        if (Text(data, "status") == "AVAILABLE") _installApproval = Text(data, "approvalSha256");
+        Status = "Installation plan · " + Text(data, "status");
+        PlanDetails = Format(data);
+        InstallCommand.Invalidate();
+    }
+
+    private void ResetInstallApproval()
+    {
+        _installApproval = null;
+        InstallConfirmed = false;
+        PlanDetails = "";
     }
 
     internal void ReadDependencies(JsonElement items, bool windows)
@@ -405,7 +467,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         _ready = false;
         _approval = null;
         Confirmed = false;
-        PlanDetails = "";
+        ResetInstallApproval();
         Selected = CompareWith = null;
         Builds = [];
         DependencyGroups = [];

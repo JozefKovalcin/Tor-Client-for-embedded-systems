@@ -119,7 +119,8 @@ internal static class OnlineDesktopTests
             if (OperatingSystem.IsLinux())
                 check(reopened.Developer is { IsLinux: true } developer &&
                     developer.Profiles.SequenceEqual(["native-linux"]) && !developer.BuildCommand.CanExecute(null) &&
-                    !developer.PlanCommand.CanExecute(null), "Linux Developer requires preflight and has no Windows installer");
+                    developer.PlanCommand.CanExecute(null) && !developer.InstallCommand.CanExecute(null),
+                    "Linux Developer allows a read-only plan and requires separate build and installation approval");
         }
         await using (var unavailable = new ShellViewModel(demo, new ImmediateDispatcher(), settings, showRealWhenUnavailable: true))
             check(unavailable.IsRealOffline && !unavailable.IsOnline,

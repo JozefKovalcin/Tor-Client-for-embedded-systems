@@ -49,11 +49,11 @@
                 </Border>
                 <WrapPanel>
                   <Button Classes="primary" Content="Scan PC" Command="{Binding ScanCommand}" Margin="0,0,8,0" />
-                  <Button Content="Prepare installation plan" Command="{Binding PlanCommand}" IsVisible="{Binding IsWindows}" />
+                  <Button Content="Prepare installation plan" Command="{Binding PlanCommand}" />
                 </WrapPanel>
                 <SelectableTextBlock Text="{Binding PlanDetails}" FontFamily="Consolas, monospace" TextWrapping="Wrap" />
-                <CheckBox Content="I approve this exact installation plan" IsChecked="{Binding Confirmed}" IsEnabled="{Binding Idle}" IsVisible="{Binding IsWindows}" />
-                <Button Content="Install approved packages" Command="{Binding InstallCommand}" IsVisible="{Binding IsWindows}" />
+                <CheckBox Content="I approve this exact installation plan" IsChecked="{Binding InstallConfirmed}" IsEnabled="{Binding Idle}" />
+                <Button Content="Install approved packages" Command="{Binding InstallCommand}" />
                 <ItemsControl ItemsSource="{Binding DependencyGroups}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>

@@ -29,13 +29,21 @@ public static class LinuxDeveloperRunner
         catch (OperationCanceledException)
         {
             process.StandardInput.Close();
-            try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(25)); }
-            catch (TimeoutException)
+            if (action == "install")
             {
-                if (!process.HasExited) process.Kill(entireProcessTree: true);
+                // The worker checks cancellation before delegating to the package manager.
                 await process.WaitForExitAsync();
             }
-            throw;
+            else
+            {
+                try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(25)); }
+                catch (TimeoutException)
+                {
+                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync();
+                }
+                throw;
+            }
         }
         finally { await Task.WhenAll(output, errors); }
         if (process.ExitCode != 0) throw new IOException(await errors);
