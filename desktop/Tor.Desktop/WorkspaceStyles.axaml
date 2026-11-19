@@ -27,7 +27,7 @@
     <Setter Property="Background" Value="{DynamicResource WorkspaceCard}" />
     <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceBorder}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="20" />
     <Setter Property="Margin" Value="0,0,0,10" />
   </Style>
@@ -109,5 +109,74 @@
   <Style Selector="ListBox.navigation ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceFocus}" />
     <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="StackPanel.action-label, StackPanel.nav-label">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="9" />
+  </Style>
+  <Style Selector="StackPanel.action-label PathIcon, StackPanel.nav-label PathIcon">
+    <Setter Property="Width" Value="15" />
+    <Setter Property="Height" Value="15" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.action-label TextBlock">
+    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+  </Style>
+  <Style Selector="StackPanel.action-label PathIcon">
+    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+  </Style>
+  <Style Selector="StackPanel.nav-label PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceMuted}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected StackPanel.nav-label PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceAccent}" />
+  </Style>
+  <Style Selector="Border.route">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceRoute}" />
+    <Setter Property="Padding" Value="24,20" />
+  </Style>
+  <Style Selector="Border.route-node">
+    <Setter Property="Width" Value="56" />
+    <Setter Property="Height" Value="56" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource WorkspaceAction}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceActionBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="17" />
+  </Style>
+  <Style Selector="Border.route-node PathIcon">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceMuted}" />
+  </Style>
+  <Style Selector="Border.route-node.ready">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceLiveSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceLiveBorder}" />
+  </Style>
+  <Style Selector="Border.route-node.ready PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceLive}" />
+  </Style>
+  <Style Selector="Border.route-link">
+    <Setter Property="Height" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource WorkspaceActionBorder}" />
+  </Style>
+  <Style Selector="Border.route-link.ready">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceAccent}" />
+  </Style>
+  <Style Selector="StackPanel.route-caption">
+    <Setter Property="Margin" Value="4,8,4,0" />
+    <Setter Property="Spacing" Value="3" />
+  </Style>
+  <Style Selector="StackPanel.route-caption TextBlock">
+    <Setter Property="TextAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ProgressBar.workspace">
+    <Setter Property="Height" Value="7" />
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceAccent}" />
+    <Setter Property="Background" Value="{DynamicResource WorkspaceAction}" />
   </Style>
 </Styles>

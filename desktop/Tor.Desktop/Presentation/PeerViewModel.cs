@@ -91,6 +91,17 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
 
     public string Fingerprint => identity?.Fingerprint ?? "";
     public bool HasPrivateProfile => profile is not null;
+    public bool RouteReady => state == PeerState.Connected;
+    public string RouteStatus => state switch
+    {
+        PeerState.Connected => "Authenticated",
+        PeerState.Hosting => "Waiting for a peer",
+        PeerState.Registering => "Registering service",
+        PeerState.Connecting => "Connecting",
+        PeerState.Retrying or PeerState.WaitingForReconnect or PeerState.RejectedPeer => "Reconnecting",
+        PeerState.AuthenticationFailed => "Authentication failed",
+        _ => "Not connected"
+    };
     public bool CanApproveIdentityRecovery => hasRecoveryCopy && identity is null && !canCreate && CanEditPeer;
     public string RecoveryNotice
     {
@@ -651,6 +662,8 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
     {
         var previous = state;
         if (!Set(ref state, value, nameof(Status))) return;
+        Changed(nameof(RouteReady));
+        Changed(nameof(RouteStatus));
         if (visibleDelivery is { } snapshot && (previous == PeerState.Retrying || value == PeerState.Retrying))
             ApplyDelivery(snapshot);
         if (SelectedPeer is not { } peer ||

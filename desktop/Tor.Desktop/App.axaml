@@ -4,48 +4,53 @@
              RequestedThemeVariant="Dark">
   <Application.Resources>
     <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Tor.Desktop/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="WorkspaceBackground">#141228</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceSidebar">#1B1734</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceCard">#221D3C</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceBorder">#493E69</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceForeground">#FAF6FF</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceMuted">#C3B9D9</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLog">#17142C</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceAccent">#CDBBFF</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceAction">#382D58</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceActionBorder">#75649E</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceHover">#4E3C75</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspacePrimary">#C9B6FF</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspacePrimaryHover">#E0D3FF</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspacePrimaryText">#241345</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLive">#A4F3DE</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLiveSurface">#183D3D</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLiveBorder">#377E77</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceAttention">#FFB6B8</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceFocus">#FFDAA0</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceRoute">#182B35</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceBackground">#0D151C</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceSidebar">#111C25</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceCard">#16232D</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceBorder">#30434F</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceForeground">#EAF3F4</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceMuted">#AABDC5</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLog">#101B23</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceAccent">#72DCB5</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceAction">#23343E</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceActionBorder">#536B75</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceHover">#2C4750</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspacePrimary">#8BE4C4</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspacePrimaryHover">#ACEBD4</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspacePrimaryText">#112A24</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLive">#9EEACD</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLiveSurface">#163A34</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLiveBorder">#548F7C</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceAttention">#F5ACAA</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceFocus">#FFD18C</SolidColorBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="WorkspaceBackground">#F7F4FD</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceSidebar">#EEE8FA</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceCard">#FFFFFF</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceBorder">#D9CDEB</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceForeground">#2A1846</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceMuted">#5C4B72</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLog">#F1ECF8</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceAccent">#56339C</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceAction">#F0E7FC</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceActionBorder">#9C81C5</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceHover">#E5D5FA</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspacePrimary">#6340B3</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspacePrimaryHover">#513094</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceRoute">#E3EFEA</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceBackground">#EFF3F1</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceSidebar">#E5EEEA</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceCard">#FAFCFB</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceBorder">#C3D4CF</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceForeground">#132923</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceMuted">#455D57</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLog">#EAF1EE</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceAccent">#096B55</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceAction">#E9F1EE</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceActionBorder">#78978F</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceHover">#D5E9E2</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspacePrimary">#146B57</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspacePrimaryHover">#0E5746</SolidColorBrush>
           <SolidColorBrush x:Key="WorkspacePrimaryText">#FFFFFF</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLive">#095D55</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLiveSurface">#DFF5ED</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceLiveBorder">#75ACA0</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceAttention">#941E3E</SolidColorBrush>
-          <SolidColorBrush x:Key="WorkspaceFocus">#853E00</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLive">#125B48</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLiveSurface">#D9EEE4</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceLiveBorder">#77A797</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceAttention">#9B3133</SolidColorBrush>
+          <SolidColorBrush x:Key="WorkspaceFocus">#6F3905</SolidColorBrush>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -53,8 +58,8 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#C9B6FF" />
-        <ColorPaletteResources x:Key="Light" Accent="#6340B3" />
+        <ColorPaletteResources x:Key="Dark" Accent="#8BE4C4" />
+        <ColorPaletteResources x:Key="Light" Accent="#146B57" />
       </FluentTheme.Palettes>
     </FluentTheme>
   </Application.Styles>

@@ -53,6 +53,8 @@ if (OperatingSystem.IsLinux() && args is ["--linux-install-lifetime"])
     lifetime.InstallConfirmed = true;
     lifetime.InstallCommand.Execute(null);
     await admitted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    Check(!lifetime.Idle && lifetime.ActivityPhase == "System authentication and package installation" &&
+        !lifetime.CancelCommand.CanExecute(null), "install progress displays the system phase after handoff");
     var closing = lifetime.CloseAsync();
     Check(!closing.IsCompleted, "closing waits for an admitted installer");
     File.WriteAllText(Path.Combine(developerFixture, "release-install"), "finish");

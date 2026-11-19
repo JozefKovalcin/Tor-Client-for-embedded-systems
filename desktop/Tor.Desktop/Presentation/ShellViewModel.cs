@@ -9,7 +9,22 @@ internal sealed record NoticeCard(string Title, string Detail);
 internal sealed record PageViewModel(string Title, string Description, bool ShowTasks = false,
     bool ShowDependencies = false, bool ShowSettings = false, IReadOnlyList<NoticeCard>? Notices = null,
     bool ShowOffline = false, bool ShowDeveloper = false, bool ShowDeveloperDependencies = false,
-    bool ShowDeveloperBuild = false, bool ShowDeveloperArtifacts = false, bool ShowPeers = false);
+    bool ShowDeveloperBuild = false, bool ShowDeveloperArtifacts = false, bool ShowPeers = false)
+{
+    public string Icon => Title switch
+    {
+        "Dashboard" => "M2 2H10V10H2Z M14 2H22V10H14Z M2 14H10V22H2Z M14 14H22V22H14Z",
+        "Peers" => "M3 8H8V13H3Z M16 11H21V16H16Z M8 9H20V11H8Z M4 13H16V15H4Z",
+        "Logs and Progress" => "M3 11H6V21H3Z M10 6H13V21H10Z M17 2H20V21H17Z",
+        "Settings" => "M3 5H21V7H3Z M3 11H21V13H3Z M3 17H21V19H3Z M7 3H10V9H7Z M14 9H17V15H14Z M8 15H11V21H8Z",
+        "Dependencies" => "M3 3H10V10H3Z M14 3H21V10H14Z M8 15H16V22H8Z M6 10H8V14H6Z M16 10H18V14H16Z M7 12H17V14H7Z",
+        "Builds" => "M3 7H21V21H3Z M8 3H16V8H14V5H10V8H8Z M4 11H20V13H4Z",
+        "Devices" => "M5 4H19V20H5Z M2 7H5V9H2Z M2 15H5V17H2Z M19 7H22V9H19Z M19 15H22V17H19Z",
+        "Tests" => "M3 10L9 16L21 4L22 6L9 20L2 13Z",
+        "Reports" => "M5 2H15L20 7V22H5Z M15 4V8H18Z M8 11H17V13H8Z M8 16H17V18H8Z",
+        _ => "M14 3L22 11L19 14L15 10L6 20L3 17L13 8L10 5Z"
+    };
+}
 internal sealed record LogCard(string Sequence, string TaskId, string Message, string Detail);
 
 internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDisposable

@@ -68,6 +68,18 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
         (TorSessionStatus.Starting or TorSessionStatus.BootstrappingOnline or TorSessionStatus.RunningOnline);
     public bool BootstrapIndeterminate => _snapshot.BootstrapPercent is null;
     public double BootstrapValue => _snapshot.BootstrapPercent ?? 0;
+    public bool LocalRouteReady => _snapshot.ControlStatus == TorControlStatus.Authenticated &&
+        _snapshot.SessionStatus is TorSessionStatus.RunningOffline or TorSessionStatus.BootstrappingOnline or TorSessionStatus.RunningOnline;
+    public bool NetworkRouteReady => IsOnline && LocalRouteReady && _snapshot.SessionStatus == TorSessionStatus.RunningOnline &&
+        _snapshot.Online is { SocksPort: > 0, CircuitEstablished: true, CanUseOnlineActions: true };
+    public string NetworkRouteStatus => !IsOnline ? "Network disabled" : NetworkRouteReady ? "Circuit ready" :
+        _snapshot.SessionStatus switch
+        {
+            TorSessionStatus.RunningOnline => "Waiting for a circuit",
+            TorSessionStatus.Starting or TorSessionStatus.BootstrappingOnline => "Bootstrapping",
+            TorSessionStatus.Stopping => "Stopping",
+            _ => "Disconnected"
+        };
 
     private static bool OwnsOrStartsProcess(OfflineTorSnapshot snapshot) =>
         snapshot.CanStop || snapshot.ProcessId is not null ||
@@ -320,6 +332,9 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
         Changed(nameof(ShowBootstrapProgress));
         Changed(nameof(BootstrapIndeterminate));
         Changed(nameof(BootstrapValue));
+        Changed(nameof(LocalRouteReady));
+        Changed(nameof(NetworkRouteReady));
+        Changed(nameof(NetworkRouteStatus));
         StartCommand.Invalidate();
         StopCommand.Invalidate();
         RefreshCommand.Invalidate();

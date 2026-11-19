@@ -1,0 +1,13 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StreamGeometry x:Key="IconClient">M3 4H21V16H3Z M5 6V14H19V6Z M10 16H14V19H18V21H6V19H10Z</StreamGeometry>
+  <StreamGeometry x:Key="IconTor">M12 1C18 5 22 8 22 13C22 19 18 23 12 23C6 23 2 19 2 13C2 8 6 5 12 1Z M12 3.5C7 7 4 9.5 4 13C4 17.8 7.2 21 12 21C16.8 21 20 17.8 20 13C20 9.5 17 7 12 3.5Z M12 7C15.8 9.7 17 11 17 14C17 17 15 19 12 19C9 19 7 17 7 14C7 11 8.2 9.7 12 7Z M12 9.4C9.7 11 9 12 9 14C9 15.8 10.2 17 12 17C13.8 17 15 15.8 15 14C15 12 14.3 11 12 9.4Z</StreamGeometry>
+  <StreamGeometry x:Key="IconPeer">M12 2A5 5 0 1 1 12 12A5 5 0 1 1 12 2Z M12 4A3 3 0 1 0 12 10A3 3 0 1 0 12 4Z M3 22V20C3 16 6 14 12 14C18 14 21 16 21 20V22Z M5 20H19C19 17.4 16.5 16 12 16C7.5 16 5 17.4 5 20Z</StreamGeometry>
+  <StreamGeometry x:Key="IconPlay">M6 3L21 12L6 21Z</StreamGeometry>
+  <StreamGeometry x:Key="IconStop">M5 5H19V19H5Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCheck">M2 12L5 9L9.5 14L19 4L22 7L9.5 20Z</StreamGeometry>
+  <StreamGeometry x:Key="IconScan">M10 2A8 8 0 1 1 10 18A8 8 0 1 1 10 2Z M10 4A6 6 0 1 0 10 16A6 6 0 1 0 10 4Z M15 16L17 14L23 20L21 22Z</StreamGeometry>
+  <StreamGeometry x:Key="IconInstall">M10 2H14V11L17 8L19 10L12 17L5 10L7 8L10 11Z M4 19H20V22H4Z</StreamGeometry>
+  <StreamGeometry x:Key="IconBuild">M14 2L22 10L18 14L15 11L6 21L3 18L12 9L9 6Z</StreamGeometry>
+  <StreamGeometry x:Key="IconSend">M2 3L23 12L2 21L4 14L15 12L4 10Z</StreamGeometry>
+</ResourceDictionary>

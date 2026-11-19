@@ -1,11 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:TorManager.Desktop.Presentation"
+        xmlns:view="using:TorManager.Desktop"
         x:Class="TorManager.Desktop.MainWindow"
         Title="Tor Manager"
         Width="1240" Height="860" MinWidth="820" MinHeight="580"
-        Background="{DynamicResource WorkspaceBackground}" FontFamily="Segoe UI Variable Text, Segoe UI, sans-serif"
-        FontSize="15"
+        Background="{DynamicResource WorkspaceBackground}" FontFamily="Segoe UI, DejaVu Sans, sans-serif"
+        FontSize="14"
         x:CompileBindings="False">
   <Window.Styles>
     <StyleInclude Source="avares://Tor.Desktop/WorkspaceStyles.axaml" />
@@ -13,10 +14,22 @@
   <Window.DataTemplates>
     <DataTemplate DataType="{x:Type vm:PageViewModel}">
       <ScrollViewer>
-        <StackPanel Margin="30,24,30,20" Spacing="16">
-          <TextBlock Text="{Binding Title}" FontSize="34" FontWeight="Bold" />
-          <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Classes="muted" MaxWidth="840" HorizontalAlignment="Left" />
+        <StackPanel Margin="24,20,24,20" Spacing="16">
+          <StackPanel Spacing="5">
+            <TextBlock Text="{Binding Title}" FontSize="34" FontWeight="Bold" />
+            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Classes="muted" MaxWidth="840" HorizontalAlignment="Left" />
+          </StackPanel>
           <StackPanel IsVisible="{Binding ShowDeveloper}" Spacing="10">
+            <Border Classes="card" DataContext="{Binding $parent[Window].DataContext.Developer}">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                <StackPanel Spacing="8" IsVisible="{Binding !Idle}">
+                  <TextBlock Text="{Binding ActivityPhase}" Classes="muted" TextWrapping="Wrap" />
+                  <ProgressBar Classes="workspace" IsIndeterminate="True" AutomationProperties.Name="Developer operation progress" />
+                  <Button Content="Cancel operation" HorizontalAlignment="Left" Command="{Binding CancelCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
             <Border Classes="card" DataContext="{Binding $parent[Window].DataContext.Developer}">
               <StackPanel Spacing="10">
                 <StackPanel IsEnabled="{Binding Idle}" Spacing="6">
@@ -31,10 +44,6 @@
                   <TextBlock Classes="label" Text="Build profile" />
                   <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile}" AutomationProperties.Name="Build profile" />
                 </StackPanel>
-                <Border Classes="live">
-                  <TextBlock Classes="live" Text="{Binding Status}" TextWrapping="Wrap" />
-                </Border>
-                <Button Content="Cancel operation" Command="{Binding CancelCommand}" />
               </StackPanel>
             </Border>
             <StackPanel IsVisible="{Binding ShowDeveloperDependencies}">
@@ -48,12 +57,16 @@
                   </StackPanel>
                 </Border>
                 <WrapPanel>
-                  <Button Classes="primary" Content="Scan PC" Command="{Binding ScanCommand}" Margin="0,0,8,0" />
+                  <Button Classes="primary" Command="{Binding ScanCommand}" Margin="0,0,8,0" AutomationProperties.Name="Scan PC">
+                    <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconScan}" /><TextBlock Text="Scan PC" /></StackPanel>
+                  </Button>
                   <Button Content="Prepare installation plan" Command="{Binding PlanCommand}" />
                 </WrapPanel>
                 <SelectableTextBlock Text="{Binding PlanDetails}" FontFamily="Consolas, monospace" TextWrapping="Wrap" />
                 <CheckBox Content="I approve this exact installation plan" IsChecked="{Binding InstallConfirmed}" IsEnabled="{Binding Idle}" />
-                <Button Content="Install approved packages" Command="{Binding InstallCommand}" />
+                <Button Command="{Binding InstallCommand}" AutomationProperties.Name="Install approved packages" HorizontalAlignment="Left">
+                  <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconInstall}" /><TextBlock Text="Install approved packages" /></StackPanel>
+                </Button>
                 <ItemsControl ItemsSource="{Binding DependencyGroups}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -89,7 +102,9 @@
                           IsEnabled="{Binding Idle}" IsVisible="{Binding IsLinux}" />
                 <WrapPanel>
                   <Button Content="Run preflight" Command="{Binding ScanCommand}" Margin="0,0,8,0" />
-                  <Button Classes="primary" Content="Compile verified sources" Command="{Binding BuildCommand}" />
+                  <Button Classes="primary" Command="{Binding BuildCommand}" AutomationProperties.Name="Compile verified sources">
+                    <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconBuild}" /><TextBlock Text="Compile verified sources" /></StackPanel>
+                  </Button>
                 </WrapPanel>
               </StackPanel>
             </StackPanel>
@@ -144,45 +159,27 @@
             </Border>
             <StackPanel IsVisible="{Binding $parent[Window].DataContext.HasOffline}"
                         DataContext="{Binding $parent[Window].DataContext.Offline}" Spacing="10">
+              <view:ConnectionRoute />
               <Border Classes="card">
-                <StackPanel Spacing="12">
-                  <TextBlock Text="Tor session" Classes="section" />
-                  <Border Classes="live">
-                    <TextBlock Classes="live" Text="{Binding SessionText}" TextWrapping="Wrap" />
-                  </Border>
-                  <WrapPanel>
-                    <Button Classes="primary" Content="Start Tor" Command="{Binding StartCommand}" Margin="0,0,8,4" />
-                    <Button Content="Stop Tor" Command="{Binding StopCommand}" Margin="0,0,8,4" />
-                    <Button Content="Check runtime" Command="{Binding RefreshCommand}" Margin="0,0,8,4" />
-                  </WrapPanel>
-                  <TextBlock Text="{Binding PackageText}" TextWrapping="Wrap" />
-                  <TextBlock Text="{Binding $parent[Window].DataContext.ActiveRuntime}" Classes="live" TextWrapping="Wrap" />
-                  <TextBlock Text="{Binding ProcessText}" Classes="muted" />
-                  <StackPanel IsVisible="{Binding IsOnline}" Spacing="5">
-                    <TextBlock Text="{Binding TorVersionText}" TextWrapping="Wrap" />
-                    <TextBlock Text="Tor executable SHA-256" Classes="label" />
-                    <TextBlock Text="{Binding RuntimeDigest}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" />
-                  </StackPanel>
+                <StackPanel Spacing="10">
+                  <TextBlock Text="Runtime" Classes="section" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding $parent[Window].DataContext.ActiveRuntime}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding PackageText}" Classes="muted" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding ProcessText}" Classes="muted" />
+                  </Grid>
+                  <Expander Header="Executable details" IsVisible="{Binding IsOnline}">
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="{Binding TorVersionText}" TextWrapping="Wrap" />
+                      <TextBlock Text="Tor executable SHA-256" Classes="label" />
+                      <SelectableTextBlock Text="{Binding RuntimeDigest}" FontFamily="Consolas, monospace" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Expander>
+                  <TextBlock Text="{Binding ErrorText}" Classes="attention" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
                 </StackPanel>
               </Border>
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Border Classes="card">
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="Control connection" Classes="label" />
-                    <TextBlock Classes="live" Text="{Binding ControlText}" TextWrapping="Wrap" />
-                  </StackPanel>
-                </Border>
-                <Border Grid.Column="1" Classes="card">
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="Bootstrap" Classes="label" />
-                    <TextBlock Classes="live" Text="{Binding BootstrapText}" TextWrapping="Wrap" />
-                    <ProgressBar IsVisible="{Binding ShowBootstrapProgress}" IsIndeterminate="{Binding BootstrapIndeterminate}"
-                                 Minimum="0" Maximum="100" Value="{Binding BootstrapValue}" />
-                    <TextBlock Text="Network access is disabled in this workspace." IsVisible="{Binding !IsOnline}"
-                               Classes="muted" TextWrapping="Wrap" />
-                  </StackPanel>
-                </Border>
-              </Grid>
               <Border Classes="card" IsVisible="{Binding IsOnline}">
                 <StackPanel Spacing="10">
                   <TextBlock Text="SOCKS5 and connectivity" Classes="section" />
@@ -211,8 +208,6 @@
                   <TextBlock Classes="live" Text="{Binding TaskText}" />
                   <TextBlock Text="{Binding OutcomeText}" Classes="muted" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding RecoveryText}" Classes="muted" TextWrapping="Wrap" />
-                  <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding HasError}"
-                             Classes="attention" TextWrapping="Wrap" />
                 </StackPanel>
               </Border>
             </StackPanel>
@@ -304,7 +299,9 @@
                 </WrapPanel>
                 <TextBox Text="{Binding Draft, Mode=TwoWay}" IsEnabled="{Binding HasDeliveryTarget}" PlaceholderText="Message" MaxLength="8192"
                          AutomationProperties.Name="Message" />
-                <Button Classes="primary" Content="Send or queue" Command="{Binding SendCommand}" HorizontalAlignment="Left" />
+                <Button Classes="primary" Command="{Binding SendCommand}" HorizontalAlignment="Left" AutomationProperties.Name="Send or queue">
+                  <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconSend}" /><TextBlock Text="Send or queue" /></StackPanel>
+                </Button>
                 <TextBlock Classes="live" Text="{Binding DeliveryNotice}" TextWrapping="Wrap" />
                 <Expander Header="Recent connection events" IsVisible="{Binding HasDeliveryTarget}">
                   <ItemsControl ItemsSource="{Binding ConnectionHistory}">
@@ -450,17 +447,26 @@
       </ScrollViewer>
     </DataTemplate>
   </Window.DataTemplates>
-  <Grid ColumnDefinitions="222,*" RowDefinitions="Auto,*,Auto">
+  <Grid ColumnDefinitions="198,*" RowDefinitions="Auto,*,Auto">
     <Border Grid.RowSpan="3" Background="{DynamicResource WorkspaceSidebar}" BorderBrush="{DynamicResource WorkspaceBorder}" BorderThickness="0,0,1,0">
       <Grid RowDefinitions="Auto,*,Auto">
-        <Border Margin="20,22,20,18" Padding="0,0,0,13" BorderThickness="0,0,0,3"
-                BorderBrush="{DynamicResource WorkspaceAccent}">
-          <TextBlock Text="Tor Manager" FontWeight="Bold" FontSize="24" />
-        </Border>
+        <Grid Margin="16,18,12,24" ColumnDefinitions="40,*" ColumnSpacing="10">
+          <Border CornerRadius="10" Background="{DynamicResource WorkspaceLiveSurface}" Height="40">
+            <PathIcon Data="{StaticResource IconTor}" Foreground="{DynamicResource WorkspaceAccent}" Width="22" Height="22" />
+          </Border>
+          <TextBlock Grid.Column="1" Text="Tor Manager" FontWeight="Bold" FontSize="20" VerticalAlignment="Center" />
+        </Grid>
         <ListBox Grid.Row="1" ItemsSource="{Binding Pages}" SelectedItem="{Binding CurrentPage, Mode=TwoWay}"
                  Classes="navigation" AutomationProperties.Name="Pages"
                  Background="Transparent" BorderThickness="0" Margin="10,0">
-          <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Title}" /></DataTemplate></ListBox.ItemTemplate>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Classes="nav-label">
+                <PathIcon Data="{Binding Icon}" />
+                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
         </ListBox>
         <Border Grid.Row="2" Margin="12,16" Classes="live">
           <StackPanel Spacing="4">
@@ -471,7 +477,7 @@
       </Grid>
     </Border>
     <Border Grid.Column="1" Background="{DynamicResource WorkspaceCard}"
-            BorderBrush="{DynamicResource WorkspaceBorder}" BorderThickness="0,0,0,1" Padding="30,14">
+            BorderBrush="{DynamicResource WorkspaceBorder}" BorderThickness="0,0,0,1" Padding="24,12">
       <StackPanel Spacing="8">
         <WrapPanel>
           <StackPanel Spacing="4" Margin="0,0,18,4">
@@ -494,7 +500,7 @@
       </StackPanel>
     </Border>
     <ContentControl Grid.Column="1" Grid.Row="1" Content="{Binding CurrentPage}" />
-    <Border Grid.Column="1" Grid.Row="2" Background="{DynamicResource WorkspaceSidebar}" Padding="24,16" BorderBrush="{DynamicResource WorkspaceBorder}" BorderThickness="0,1,0,0">
+    <Border Grid.Column="1" Grid.Row="2" Background="{DynamicResource WorkspaceSidebar}" Padding="24,10" BorderBrush="{DynamicResource WorkspaceBorder}" BorderThickness="0,1,0,0">
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding TaskSummary}" Classes="live" FontSize="13" TextWrapping="Wrap" />
         <TextBlock Text="{Binding ModeDescription}" TextWrapping="Wrap" Classes="muted" FontSize="13" />

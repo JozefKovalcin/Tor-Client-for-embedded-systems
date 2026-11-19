@@ -26,6 +26,7 @@ internal sealed class DeveloperViewModel : ObservableModel
     private string _sourceCheckout = "";
     private string _linuxRun = "";
     private string _status = "Preflight has not run.", _report = "", _planDetails = "", _log = "";
+    private string _activityPhase = "";
     private string? _approval;
     private string? _installApproval;
     private bool _confirmed, _ready, _closed;
@@ -51,6 +52,7 @@ internal sealed class DeveloperViewModel : ObservableModel
     public string Profile { get => _profile; set { if (Profiles.Contains(value) && Set(ref _profile, value)) InputsChanged(); } }
     public bool Idle => !_closed && _active is null && _cancellation is null;
     public string Status { get => _status; private set => Set(ref _status, value); }
+    public string ActivityPhase { get => _activityPhase; private set => Set(ref _activityPhase, value); }
     public string Report { get => _report; private set => Set(ref _report, value); }
     public string PlanDetails { get => _planDetails; private set => Set(ref _planDetails, value); }
     public string Log { get => _log; private set => Set(ref _log, value); }
@@ -118,6 +120,17 @@ internal sealed class DeveloperViewModel : ObservableModel
     {
         using var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
+        ActivityPhase = action switch
+        {
+            WindowsDeveloperAction.Scan => "Checking dependencies and source inputs",
+            WindowsDeveloperAction.PlanInstall => "Checking the package plan",
+            WindowsDeveloperAction.Install => "Rechecking the approved plan",
+            WindowsDeveloperAction.Build => "Preparing verified build inputs",
+            WindowsDeveloperAction.Smoke => "Checking the offline runtime",
+            WindowsDeveloperAction.Export => "Verifying and packaging the runtime",
+            WindowsDeveloperAction.Candidate => "Checking the selected runtime",
+            _ => "Reading build records"
+        };
         Invalidate();
         try
         {
@@ -129,7 +142,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or JsonException
             or InvalidOperationException or System.ComponentModel.Win32Exception)
         { Status = "BLOCKED · " + error.Message; }
-        finally { _active = null; _cancellation = null; _installCommitted = false; Invalidate(); }
+        finally { _active = null; _cancellation = null; _installCommitted = false; ActivityPhase = ""; Invalidate(); }
     }
 
     private async Task RunLinuxAsync(WindowsDeveloperAction action, CancellationToken token)
@@ -210,6 +223,7 @@ internal sealed class DeveloperViewModel : ObservableModel
             outcome += $" · exit {code}";
         Status = outcome;
         if (_closed) return;
+        ActivityPhase = "Rescanning dependencies";
         using var refresh = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         _refresh = refresh;
         try
@@ -425,8 +439,20 @@ internal sealed class DeveloperViewModel : ObservableModel
 
     private void AppendLog(string line)
     {
-        if (line.StartsWith("[phase] installing", StringComparison.Ordinal))
-            _dispatcher.Post(() => { if (_active is not null) { _installCommitted = true; CancelCommand.Invalidate(); } });
+        const string marker = "[phase] ";
+        const string running = " · running";
+        var phase = line.StartsWith(marker, StringComparison.Ordinal) ? line[marker.Length..] :
+            IsLinux && line.EndsWith(running, StringComparison.Ordinal) ? line[..^running.Length] : null;
+        if (phase is { Length: > 0 and <= 96 })
+            _dispatcher.Post(() =>
+            {
+                if (_active is null) return;
+                ActivityPhase = phase;
+                if (!phase.StartsWith("installing", StringComparison.Ordinal)) return;
+                ActivityPhase = "System authentication and package installation";
+                _installCommitted = true;
+                CancelCommand.Invalidate();
+            });
         lock (_pendingLog)
         {
             bool schedule = _pendingLog.Length == 0;

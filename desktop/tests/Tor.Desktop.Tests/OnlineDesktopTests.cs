@@ -22,6 +22,8 @@ internal static class OnlineDesktopTests
             "paired contact navigation is available before switching to Real Online");
         check(shell.ModeHeading == "Real Offline" && shell.IsRealOffline && !model.IsOnline && service.Watchers == 1,
             "online-capable Windows shell still opens in Real Offline with one watcher");
+        check(model.NetworkRouteStatus == "Network disabled" && !model.LocalRouteReady && !model.NetworkRouteReady &&
+            model.Peer is { RouteReady: false }, "offline Dashboard leaves all network stages disconnected");
         shell.ShowDemo();
         shell.ShowRealOnline();
         check(shell.ModeHeading == "Real Online" && !shell.IsRealOffline && model.IsOnline && service.OnlineStarts == 0 && service.OfflineStarts == 0 &&
@@ -70,6 +72,8 @@ internal static class OnlineDesktopTests
             VerifiedRuntimeSha256 = new string('a', 64)
         });
         await ObserveAsync(model, () => model.BootstrapText == "33% · connecting");
+        check(model.LocalRouteReady && !model.NetworkRouteReady && model.NetworkRouteStatus == "Bootstrapping" &&
+            model.Peer is { RouteReady: false }, "bootstrap lights the authenticated local stage without claiming a ready circuit");
         check(model.ProcessText == "PID 71" && model.ControlText == "Authenticated with SAFECOOKIE" &&
             model.BootstrapValue == 33 && !model.BootstrapIndeterminate && model.SocksStatusText == "SOCKS5 at 127.0.0.1:19150" &&
             model.TorVersionText == "0.4.9.14" && model.CircuitStatusText == "Tor reports no circuit is established" &&
@@ -82,6 +86,8 @@ internal static class OnlineDesktopTests
             Online = new(19150, 19150, "0.4.9.14", true, true)
         });
         await ObserveAsync(model, () => model.SessionText == "Running online" && model.NewIdentityCommand.CanExecute(null));
+        check(model.LocalRouteReady && model.NetworkRouteReady && model.NetworkRouteStatus == "Circuit ready" &&
+            model.Peer is { RouteReady: false }, "a live circuit does not imply an authenticated peer");
         model.NewIdentityCommand.Execute(null);
         await ObserveAsync(model, () => model.OnlineNotice == "Request submitted; application unconfirmed.");
         check(service.IdentityRequests == 1 && model.CircuitStatusText == "Tor reports a circuit is established",

@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TorManager.Desktop.ConnectionRoute"
+             x:CompileBindings="False">
+  <Border Classes="card route">
+    <StackPanel Spacing="20">
+      <StackPanel Spacing="6">
+        <TextBlock Text="Connection route" Classes="section" />
+        <TextBlock Text="{Binding SessionText}" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+      <Grid ColumnDefinitions="*,*,*,*,*,*" RowDefinitions="Auto,Auto">
+        <Border Grid.Column="1" Grid.ColumnSpan="2" Classes="route-link" Classes.ready="{Binding NetworkRouteReady}" />
+        <Border Grid.Column="3" Grid.ColumnSpan="2" Classes="route-link" Classes.ready="{Binding Peer.RouteReady}" />
+        <Border Grid.ColumnSpan="2" Classes="route-node" Classes.ready="{Binding LocalRouteReady}">
+          <PathIcon Data="{StaticResource IconClient}" />
+        </Border>
+        <Border Grid.Column="2" Grid.ColumnSpan="2" Classes="route-node" Classes.ready="{Binding NetworkRouteReady}">
+          <PathIcon Data="{StaticResource IconTor}" />
+        </Border>
+        <Border Grid.Column="4" Grid.ColumnSpan="2" Classes="route-node" Classes.ready="{Binding Peer.RouteReady}">
+          <PathIcon Data="{StaticResource IconPeer}" />
+        </Border>
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Classes="route-caption">
+          <TextBlock Text="This client" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding ControlText}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Classes="route-caption">
+          <TextBlock Text="Tor network" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding NetworkRouteStatus}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="2" Classes="route-caption">
+          <TextBlock Text="Peer" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding Peer.RouteStatus, FallbackValue='Not connected'}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+      <StackPanel Spacing="8" IsVisible="{Binding IsOnline}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <TextBlock Text="Bootstrap" FontWeight="SemiBold" />
+          <TextBlock Grid.Column="2" Text="{Binding BootstrapText}" Classes="muted" TextWrapping="Wrap" />
+        </Grid>
+        <ProgressBar Classes="workspace" Minimum="0" Maximum="100" Value="{Binding BootstrapValue}"
+                     IsVisible="{Binding ShowBootstrapProgress}" IsIndeterminate="{Binding BootstrapIndeterminate}"
+                     AutomationProperties.Name="Tor bootstrap" />
+      </StackPanel>
+      <WrapPanel>
+        <Button Classes="primary" Command="{Binding StartCommand}" Margin="0,0,8,4"
+                AutomationProperties.Name="Start Tor">
+          <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconPlay}" /><TextBlock Text="Start Tor" /></StackPanel>
+        </Button>
+        <Button Command="{Binding StopCommand}" Margin="0,0,8,4" AutomationProperties.Name="Stop Tor">
+          <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconStop}" /><TextBlock Text="Stop Tor" /></StackPanel>
+        </Button>
+        <Button Command="{Binding RefreshCommand}" Margin="0,0,0,4" AutomationProperties.Name="Check runtime">
+          <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconCheck}" /><TextBlock Text="Check runtime" /></StackPanel>
+        </Button>
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
