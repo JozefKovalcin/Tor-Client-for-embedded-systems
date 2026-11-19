@@ -17,6 +17,8 @@ PACKAGES = (
      "af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d", 1698693),
     ("pkg-config", "mingw-w64-ucrt-x86_64-pkgconf", "1~3.0.7-1", "mingw/ucrt64", "any",
      "74b6fe685d84ec6ea19b9ee285d752d122e31b6b93038f933627b05324d8f2a3", 891290),
+    ("patch", "patch", "2.8.1-1", "msys/x86_64", "x86_64",
+     "f2cf4b5ad0c87efd42f5c458ec9c1aba573980af4879a485590e153edc4eacf6", 174080),
 )
 PACMAN_CONFIG = """[options]
 Architecture = x86_64

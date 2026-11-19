@@ -5,9 +5,30 @@ import unittest
 from unittest.mock import patch
 
 from scripts.windows_developer import install
+from scripts.windows_developer.scan import LOCAL_PACKAGE_INSTALLS
 
 
 class WindowsInstallerPlanTests(unittest.TestCase):
+    def test_patch_plan_requires_the_current_reviewed_archive(self):
+        digest = "f2cf4b5ad0c87efd42f5c458ec9c1aba573980af4879a485590e153edc4eacf6"
+        scan = {"profile": "optimized-static", "dependencies": [{"id": "patch", "status": "MISSING"},
+                *({"id": name, "status": "AVAILABLE"} for name in ("pacman", "gpg", "cygpath"))]}
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Path(folder)
+            for name in ("patch-2.8-2-x86_64.pkg.tar.zst", "patch-2.8-2-x86_64.pkg.tar.zst.sig"):
+                (cache / name).write_bytes(b"older cache entry")
+            self.assertEqual(install.installation_plan(scan, cache)["blockedArchives"], ["patch"])
+
+            archive = "patch-2.8.1-1-x86_64.pkg.tar.zst"
+            (cache / archive).write_bytes(b"archive fixture")
+            (cache / (archive + ".sig")).write_bytes(b"signature fixture")
+            with patch.object(install, "sha256", return_value=digest):
+                plan = install.installation_plan(scan, cache)
+            self.assertIn("patch", LOCAL_PACKAGE_INSTALLS)
+            self.assertEqual(plan["status"], "AVAILABLE")
+            self.assertEqual([(item["version"], item["sha256"], item["sourceUrl"]) for item in plan["packages"]],
+                             [("2.8.1-1", digest, "https://mirror.msys2.org/msys/x86_64/" + archive)])
+
     def test_transaction_denied_before_any_process_or_log(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(install.subprocess, "Popen") as spawn:
             stage = Path(folder)

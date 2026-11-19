@@ -22,7 +22,7 @@ MSYS = Path("C:/msys64")
 PROFILES = {"optimized-static": "static", "optimized-shared": "shared"}
 TOOLS = ("bash", "msys2-gcc", "msys2-gcc-target", "make", "ld", "ar", "ranlib", "strip", "pkg-config", "perl", "tar", "patch")
 EXTRA = ("windres", "objdump", "nm", "dlltool", "curl", "sha256sum", "pacman", "cygpath")
-LOCAL_PACKAGE_INSTALLS = frozenset(("make", "pkg-config"))
+LOCAL_PACKAGE_INSTALLS = frozenset(("make", "pkg-config", "patch"))
 BOOTSTRAP_URL = "https://www.msys2.org/docs/installer/"
 DOTNET_URL = "https://dotnet.microsoft.com/download/dotnet/11.0"
 

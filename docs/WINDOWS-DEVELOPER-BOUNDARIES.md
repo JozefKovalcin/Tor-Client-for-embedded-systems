@@ -35,9 +35,11 @@ allows an explicit build. It records observations of available memory and
 disk, including the archive staging requirement. Peak compiler disk demand
 depends on the host and profile.
 
-The installer currently automates only a missing, reviewed MSYS2 Make
-4.4.1-3 or UCRT64 pkgconf 1~3.0.7-1 when the exact archive and detached
-signature are available locally. The explicit approval is bound to the fresh
+The installer supports missing MSYS2 Make 4.4.1-3, UCRT64 pkgconf
+1~3.0.7-1 and MSYS2 patch 2.8.1-1 when the exact archive and detached
+signature are available locally. The patch pin uses the package hash and
+GPL-3.0-or-later license in the [MSYS2 package index](https://packages.msys2.org/packages/patch).
+The explicit approval is bound to the fresh
 plan and a second gate precedes the pacman transaction. Cancel before the
 transaction begins. Once it starts, an ordinary UI close waits for its
 result. An abrupt machine or application failure can still interrupt pacman.
