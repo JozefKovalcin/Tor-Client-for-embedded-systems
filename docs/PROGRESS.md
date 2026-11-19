@@ -1,3 +1,18 @@
+## Tor Manager Run Only na Windows a Linuxe — 19. 11. 2026
+
+Vetva `codex/linux-run-only` pridáva Linux x86_64 **Real Offline**,
+**Real Online** a **Peers**. Oba reálne Manager GUI na jednom počítači
+(Windows a Ubuntu 24.04 cez WSLg) si cez verejnú sieť Tor vymenili
+texty v oboch smeroch s TLS a ACK. Po reštarte Linux Toru sa obnovila
+rovnaká v3 onion adresa a pôvodný Windows proces znova doručil správu
+v oboch smeroch. V denníkoch sú tri exity Toru s kódom 0.
+
+Zo zdroja `6eb4105` sú pripravené vývojové balíky pre oba systémy.
+`scripts/check.py` vykázal 189 PASS a 10 SKIPPED na Windows a 196 PASS
+a 3 SKIPPED na Ubuntu vo WSL. Kvalifikácia finálnych balíkov na čistých
+systémoch, PolicyKit, fyzická doska, Yocto a dizajnová premena GUI
+ostávajú otvorené. [Výsledky, otvorené skúšky a SHA-256 výstupov](../reports/linux-run-only-2026-11-19/README.md)
+
 # Task 14 audit follow-up — 2026-11-19
 
 The bundled Tor completed two same-client public reconnect runs after a
