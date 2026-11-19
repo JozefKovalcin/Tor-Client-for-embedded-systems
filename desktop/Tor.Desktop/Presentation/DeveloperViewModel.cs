@@ -9,6 +9,7 @@ namespace TorManager.Desktop.Presentation;
 
 internal sealed record DeveloperDependency(string Name, string Status, string Requirement, string Observation,
     string Path, string Method);
+internal sealed record DeveloperDependencyGroup(string Title, IReadOnlyList<DeveloperDependency> Rows);
 internal sealed record DeveloperBuild(string Id, string State, string Version, string Profile, string Smoke, JsonElement Details)
 {
     public string Display => $"{Id} · {State} · {Version} · {Profile} · offline smoke {Smoke}";
@@ -30,11 +31,12 @@ internal sealed class DeveloperViewModel : ObservableModel
     private DeveloperBuild? _selected, _compareWith;
     private CancellationTokenSource? _cancellation, _refresh;
     private Task? _active;
-    private IReadOnlyList<DeveloperDependency> _dependencies = [];
+    private IReadOnlyList<DeveloperDependencyGroup> _dependencyGroups = [];
     private IReadOnlyList<DeveloperBuild> _builds = [];
     private readonly IReadOnlyList<AsyncCommand> _commands;
     private readonly IUiDispatcher _dispatcher;
     private readonly string? _bundledRuntime;
+    private readonly Func<bool>? _windowsPythonAvailable;
     private bool _approveRuntime;
     private bool _installCommitted;
 
@@ -50,7 +52,7 @@ internal sealed class DeveloperViewModel : ObservableModel
     public string Report { get => _report; private set => Set(ref _report, value); }
     public string PlanDetails { get => _planDetails; private set => Set(ref _planDetails, value); }
     public string Log { get => _log; private set => Set(ref _log, value); }
-    public IReadOnlyList<DeveloperDependency> Dependencies { get => _dependencies; private set => Set(ref _dependencies, value); }
+    public IReadOnlyList<DeveloperDependencyGroup> DependencyGroups { get => _dependencyGroups; private set => Set(ref _dependencyGroups, value); }
     public IReadOnlyList<DeveloperBuild> Builds { get => _builds; private set => Set(ref _builds, value); }
     public DeveloperBuild? Selected { get => _selected; set { if (Set(ref _selected, value)) RefreshSelection(); } }
     public DeveloperBuild? CompareWith { get => _compareWith; set { if (Set(ref _compareWith, value)) RefreshSelection(); } }
@@ -71,10 +73,11 @@ internal sealed class DeveloperViewModel : ObservableModel
     public AsyncCommand ExportCommand { get; }
     public AsyncCommand RollbackCommand { get; }
 
-    public DeveloperViewModel(IUiDispatcher dispatcher, string? bundledRuntime)
+    public DeveloperViewModel(IUiDispatcher dispatcher, string? bundledRuntime, Func<bool>? windowsPythonAvailable = null)
     {
         _dispatcher = dispatcher;
         _bundledRuntime = bundledRuntime;
+        _windowsPythonAvailable = windowsPythonAvailable;
         Profiles = IsLinux ? ["native-linux"] : ["optimized-static", "optimized-shared"];
         if (IsLinux)
         {
@@ -131,13 +134,12 @@ internal sealed class DeveloperViewModel : ObservableModel
             _ready = false;
             _approval = null;
             Confirmed = false;
+            DependencyGroups = [];
             _linuxRun = "run-" + Guid.NewGuid().ToString("N");
             var result = await LinuxDeveloperRunner.RunAsync("scan", SourceCheckout, Workspace, Sources, _linuxRun, "", AppendLog, token);
+            ReadDependencies(result.GetProperty("preflight").GetProperty("checks"), windows: false);
             _ready = result.GetProperty("readyForExecution").GetBoolean();
             _approval = _ready ? result.GetProperty("executionInputSha256").GetString() : null;
-            Dependencies = result.GetProperty("preflight").GetProperty("checks").EnumerateArray().Select(item =>
-                new DeveloperDependency(Text(item, "id"), Text(item, "status"), Text(item, "requirement"),
-                    Text(item, "reason"), Text(item, "path"), Text(item, "owner"))).ToArray();
             Status = _ready ? "Preflight AVAILABLE · approve the input digest to compile." : "Preflight BLOCKED.";
             Report = Format(result);
             return;
@@ -278,6 +280,20 @@ internal sealed class DeveloperViewModel : ObservableModel
     [SupportedOSPlatform("windows")]
     private async Task<bool> ReadAsync(WindowsDeveloperCommand spec, CancellationToken token, bool selectNewestBuild = false)
     {
+        if (spec.Action == WindowsDeveloperAction.Scan)
+        {
+            _ready = false;
+            DependencyGroups = [];
+            Report = "";
+            if (!(_windowsPythonAvailable?.Invoke() ?? WindowsDeveloperRunner.HasPython))
+            {
+                SetDependencyGroups([new("host-python", "MISSING", "Windows x64 Python 3.12 or later for Developer",
+                    "No Python executable was found in the supported locations.", "",
+                    @"Install Python x64 into C:\Program Files\Python314 from https://www.python.org/downloads/windows/, then scan again.")]);
+                Status = "Preflight BLOCKED · Windows Python is missing.";
+                return false;
+            }
+        }
         var result = await WindowsDeveloperRunner.RunAsync(spec, null, token);
         if (result.ExitCode != 0)
         {
@@ -289,11 +305,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         var data = document.RootElement;
         if (spec.Action == WindowsDeveloperAction.Scan)
         {
-            var rows = data.GetProperty("dependencies").EnumerateArray().Select(item => new DeveloperDependency(
-                Text(item, "id"), Text(item, "status"), Text(item, "requirement") + (item.GetProperty("optional").GetBoolean() ? " · optional" : " · required"),
-                $"{Text(item, "detectedVersion")} {Text(item, "reason")}", Text(item, "path"),
-                $"{Text(item, "phase")} · {Text(item, "installationMethod")} {Text(item, "sourceUrl")}")).ToArray();
-            Dependencies = rows;
+            ReadDependencies(data.GetProperty("dependencies"), windows: true);
             _ready = Text(data, "status") == "AVAILABLE";
             Status = _ready ? "Preflight AVAILABLE · compile is ready to start." : "Preflight BLOCKED · review required dependencies.";
             Report = JsonSerializer.Serialize(new { host = data.GetProperty("host"), resources = data.GetProperty("resources") },
@@ -310,6 +322,26 @@ internal sealed class DeveloperViewModel : ObservableModel
             ReadBuilds(data, selectNewestBuild ? null : Selected?.Id);
         }
         return true;
+    }
+
+    internal void ReadDependencies(JsonElement items, bool windows)
+    {
+        SetDependencyGroups(items.EnumerateArray().Select(item => new DeveloperDependency(
+            Text(item, "id"), Text(item, "status"), Text(item, "requirement") +
+            (item.GetProperty("optional").GetBoolean() ? " · optional" : " · required"),
+            $"{Text(item, "detectedVersion")} {Text(item, "reason")}".Trim(), Text(item, "path"),
+            windows ? $"{Text(item, "installationMethod")} {Text(item, "sourceUrl")}".Trim() : Text(item, "owner"))).ToArray());
+    }
+
+    private void SetDependencyGroups(IReadOnlyList<DeveloperDependency> rows)
+    {
+        static bool IsSource(DeveloperDependency row) => row.Name.StartsWith("source-", StringComparison.Ordinal)
+            || row.Name == "windows-source-patch";
+        DependencyGroups =
+        [
+            new("Build requirements", rows.Where(row => !IsSource(row)).ToArray()),
+            new("Source inputs", rows.Where(IsSource).ToArray())
+        ];
     }
 
     private void ReadBuilds(JsonElement data, string? previous)
@@ -376,7 +408,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         PlanDetails = "";
         Selected = CompareWith = null;
         Builds = [];
-        Dependencies = [];
+        DependencyGroups = [];
         Report = "";
         Status = "Inputs changed. Run preflight again.";
         Invalidate();

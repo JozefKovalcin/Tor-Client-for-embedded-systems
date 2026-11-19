@@ -39,6 +39,14 @@
             </Border>
             <StackPanel IsVisible="{Binding ShowDeveloperDependencies}">
               <StackPanel DataContext="{Binding $parent[Window].DataContext.Developer}" Spacing="8">
+                <Border Classes="card">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="Run Only runtime" FontWeight="SemiBold" />
+                    <TextBlock Text="Requires a verified Tor executable and its runtime libraries." TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding $parent[Window].DataContext.Offline.PackageText, FallbackValue='Local Tor runtime unavailable'}"
+                               TextWrapping="Wrap" Classes="muted" />
+                  </StackPanel>
+                </Border>
                 <WrapPanel>
                   <Button Classes="primary" Content="Scan PC" Command="{Binding ScanCommand}" Margin="0,0,8,0" />
                   <Button Content="Prepare installation plan" Command="{Binding PlanCommand}" IsVisible="{Binding IsWindows}" />
@@ -46,21 +54,30 @@
                 <SelectableTextBlock Text="{Binding PlanDetails}" FontFamily="Consolas, monospace" TextWrapping="Wrap" />
                 <CheckBox Content="I approve this exact installation plan" IsChecked="{Binding Confirmed}" IsEnabled="{Binding Idle}" IsVisible="{Binding IsWindows}" />
                 <Button Content="Install approved packages" Command="{Binding InstallCommand}" IsVisible="{Binding IsWindows}" />
-                <ItemsControl ItemsSource="{Binding Dependencies}">
+                <ItemsControl ItemsSource="{Binding DependencyGroups}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Border Classes="card">
-                        <StackPanel Spacing="4">
-                          <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                            <TextBlock Grid.Column="1" Classes="live" Text="{Binding Status}" />
-                          </Grid>
-                          <TextBlock Text="{Binding Requirement}" TextWrapping="Wrap" />
-                          <TextBlock Text="{Binding Observation}" TextWrapping="Wrap" />
-                          <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Classes="muted" />
-                          <TextBlock Text="{Binding Method}" TextWrapping="Wrap" Classes="muted" />
-                        </StackPanel>
-                      </Border>
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border Classes="card">
+                                <StackPanel Spacing="4">
+                                  <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="1" Classes="live" Text="{Binding Status}" />
+                                  </Grid>
+                                  <TextBlock Text="{Binding Requirement}" TextWrapping="Wrap" />
+                                  <TextBlock Text="{Binding Observation}" TextWrapping="Wrap" />
+                                  <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Classes="muted" />
+                                  <SelectableTextBlock Text="{Binding Method}" TextWrapping="Wrap" Classes="muted" />
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

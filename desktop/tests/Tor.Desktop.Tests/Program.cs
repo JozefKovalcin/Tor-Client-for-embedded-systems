@@ -29,6 +29,38 @@ if (OperatingSystem.IsWindows() && args is ["--private-peer-ui", var freshPeer])
 var feed = new SimulationTaskFeed();
 Check(feed.InitialTasks.Select(x => x.State).ToHashSet().SetEquals(new[] { "queued", "running", "cancelling", "cancelled", "succeeded", "failed", "blocked", "interrupted" }), "all eight task states displayed");
 Check(feed.Dependencies.Select(x => x.Status).ToHashSet().SetEquals(new[] { "AVAILABLE", "MISSING", "INCOMPATIBLE", "UNKNOWN", "BLOCKED" }), "all five dependency classifications preserved");
+var developer = new DeveloperViewModel(new ImmediateDispatcher(), null, windowsPythonAvailable: () => false);
+using (var windowsDependencies = JsonDocument.Parse("""
+    [{"id":"make","status":"AVAILABLE","requirement":"GNU make","optional":false,"detectedVersion":"4.4.1"},
+     {"id":"source-tor","status":"MISSING","requirement":"Pinned archive","optional":false},
+     {"id":"windows-source-patch","status":"AVAILABLE","requirement":"Exact patch","optional":false}]
+    """))
+{
+    developer.ReadDependencies(windowsDependencies.RootElement, windows: true);
+    Check(developer.DependencyGroups[0].Rows.Single() is { Name: "make", Observation: "4.4.1" } &&
+        developer.DependencyGroups[1].Rows.Select(row => row.Name).SequenceEqual(["source-tor", "windows-source-patch"]),
+        "Windows tool, archive and patch observations appear in the corresponding groups");
+}
+using (var linuxDependencies = JsonDocument.Parse("""
+    [{"id":"gperf","status":"UNKNOWN","requirement":"GNU gperf","optional":false,"reason":"Version probe failed","owner":"package-manager"},
+     {"id":"source-libseccomp","status":"INCOMPATIBLE","requirement":"Pinned archive","optional":false,"reason":"Hash mismatch","owner":"app-local"}]
+    """))
+{
+    developer.ReadDependencies(linuxDependencies.RootElement, windows: false);
+    Check(developer.DependencyGroups[0].Rows.Single() is { Status: "UNKNOWN", Observation: "Version probe failed", Method: "package-manager" } &&
+        developer.DependencyGroups[1].Rows.Single() is { Name: "source-libseccomp", Status: "INCOMPATIBLE" },
+        "Linux original status and reasons remain visible in the corresponding groups");
+}
+if (OperatingSystem.IsWindows())
+{
+    developer.ScanCommand.Execute(null);
+    var missingPython = developer.DependencyGroups[0].Rows.Single();
+    Check(missingPython is { Name: "host-python", Status: "MISSING" } &&
+        missingPython.Method.Contains("https://www.python.org/downloads/windows/", StringComparison.Ordinal) &&
+        developer.DependencyGroups[1].Rows.Count == 0 && !developer.BuildCommand.CanExecute(null),
+        "Windows scan reports missing Python and official remediation without launching the adapter");
+}
+await developer.CloseAsync();
 var failed = feed.InitialTasks.Single(x => x.State == "failed");
 Check(failed.RawExitCode == 17 && failed.Detail.Contains("17"), "failed raw exit retained");
 var interrupted = feed.InitialTasks.Single(x => x.State == "interrupted");
