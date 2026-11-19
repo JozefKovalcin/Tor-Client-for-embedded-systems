@@ -450,21 +450,21 @@
   <Grid ColumnDefinitions="198,*" RowDefinitions="Auto,*,Auto">
     <Border Grid.RowSpan="3" Background="{DynamicResource WorkspaceSidebar}" BorderBrush="{DynamicResource WorkspaceBorder}" BorderThickness="0,0,1,0">
       <Grid RowDefinitions="Auto,*,Auto">
-        <Grid Margin="16,18,12,24" ColumnDefinitions="40,*" ColumnSpacing="10">
-          <Border CornerRadius="10" Background="{DynamicResource WorkspaceLiveSurface}" Height="40">
+        <Grid Margin="14,18,10,24" ColumnDefinitions="36,*" ColumnSpacing="8">
+          <Border CornerRadius="9" Background="{DynamicResource WorkspaceLiveSurface}" Height="36">
             <PathIcon Data="{StaticResource IconTor}" Foreground="{DynamicResource WorkspaceAccent}" Width="22" Height="22" />
           </Border>
-          <TextBlock Grid.Column="1" Text="Tor Manager" FontWeight="Bold" FontSize="20" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="Tor Manager" FontWeight="Bold" FontSize="18" VerticalAlignment="Center" TextWrapping="Wrap" />
         </Grid>
         <ListBox Grid.Row="1" ItemsSource="{Binding Pages}" SelectedItem="{Binding CurrentPage, Mode=TwoWay}"
                  Classes="navigation" AutomationProperties.Name="Pages"
                  Background="Transparent" BorderThickness="0" Margin="10,0">
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <StackPanel Classes="nav-label">
+              <Grid Classes="nav-label" ColumnDefinitions="15,*" ColumnSpacing="8">
                 <PathIcon Data="{Binding Icon}" />
-                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
