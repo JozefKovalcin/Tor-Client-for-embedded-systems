@@ -13,6 +13,15 @@ a 3 SKIPPED na Ubuntu vo WSL. Kvalifikácia finálnych balíkov na čistých
 systémoch, PolicyKit, fyzická doska, Yocto a dizajnová premena GUI
 ostávajú otvorené. [Výsledky, otvorené skúšky a SHA-256 výstupov](../reports/linux-run-only-2026-11-19/README.md)
 
+## PolicyKit a redesign Tor Managera — 19. 11. 2026
+
+V izolovanom Ubuntu 24.04 WSL Manager otvoril skutočný MATE PolicyKit
+dialóg pre presne pripnutý plán `gperf`. Po neúspešnej autentifikácii
+zobrazil kód 127, zopakoval sken a hash databázy dpkg sa zhodoval.
+Vetva `codex/desktop-ui` pridáva grafickú cestu spojenia, navigačné
+a akčné ikony, svetlú a tmavú tému a fázový priebeh Developer operácií.
+[Protokol, skúšky a SHA-256 archívov](../reports/desktop-ui-2026-11-19/README.md)
+
 # Task 14 audit follow-up — 2026-11-19
 
 The bundled Tor completed two same-client public reconnect runs after a
