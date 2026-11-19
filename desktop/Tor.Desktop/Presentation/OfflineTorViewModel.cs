@@ -135,9 +135,9 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
     public OfflineTorViewModel(IOfflineTorService service, IUiDispatcher dispatcher, PeerProfileStore? peerProfile = null,
         HostedOnionStore? hostingIdentity = null)
     {
-        Peer = service is IPeerTorService peers ? new PeerViewModel(peers, peerProfile, dispatcher, hostingIdentity) : null;
+        Peer = service is IPeerTorService { SupportsOnline: true } peers ? new PeerViewModel(peers, peerProfile, dispatcher, hostingIdentity) : null;
         _service = service;
-        _online = service as IOnlineTorService;
+        _online = service is IOnlineTorService { SupportsOnline: true } online ? online : null;
         _dispatcher = dispatcher;
         _snapshot = service.Snapshot;
         StartCommand = new(() => StartAsync(restart: false), () => ReportActionError("Start failed. Review the task and runtime status."),

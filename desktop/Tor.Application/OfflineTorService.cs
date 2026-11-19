@@ -13,7 +13,7 @@ public sealed class OfflineTorService : IPeerTorService
     private static readonly ResourceRequest SessionResources = new(1, 0, 0, false);
     private readonly string packageDirectory;
     private readonly string privateDirectory;
-    private readonly WindowsTorSessionCommand command;
+    private readonly TaskCommand command;
     private readonly Func<Action<TorRuntimeObservation>, ITaskHandler> handlerFactory;
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly object gate = new();
@@ -46,6 +46,22 @@ public sealed class OfflineTorService : IPeerTorService
 
     public OfflineTorService(string packageDirectory, string privateDirectory, WindowsTorSessionCommand command,
         Func<Action<TorRuntimeObservation>, ITaskHandler> createHandler)
+        : this(packageDirectory, privateDirectory, (TaskCommand)command, createHandler) { }
+
+    [SupportedOSPlatform("linux")]
+    public static OfflineTorService CreateLinux(string packageDirectory, string privateDirectory)
+    {
+        if (!OperatingSystem.IsLinux() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture !=
+                System.Runtime.InteropServices.Architecture.X64)
+            throw new PlatformNotSupportedException("Linux x86_64 Tor runtime required.");
+        packageDirectory = Path.GetFullPath(packageDirectory);
+        privateDirectory = Path.GetFullPath(privateDirectory);
+        return new(packageDirectory, privateDirectory, new LinuxTorSessionCommand(LinuxTorTaskHandler.Executable),
+            observe => new LinuxTorTaskHandler(packageDirectory, privateDirectory, observe));
+    }
+
+    private OfflineTorService(string packageDirectory, string privateDirectory, TaskCommand command,
+        Func<Action<TorRuntimeObservation>, ITaskHandler> createHandler)
     {
         this.packageDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageDirectory));
         this.privateDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(privateDirectory));
@@ -54,6 +70,7 @@ public sealed class OfflineTorService : IPeerTorService
     }
 
     public OfflineTorSnapshot Snapshot { get { lock (gate) return snapshot; } }
+    public bool SupportsOnline => command is WindowsTorSessionCommand;
 
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
@@ -70,6 +87,7 @@ public sealed class OfflineTorService : IPeerTorService
 
     public Task StartOnlineAsync(int socksPort, CancellationToken cancellationToken = default)
     {
+        if (!SupportsOnline) throw new PlatformNotSupportedException();
         ValidateSocksPort(socksPort);
         return StartModeAsync(socksPort, cancellationToken);
     }
@@ -77,6 +95,7 @@ public sealed class OfflineTorService : IPeerTorService
     // Stop and admission share the same operations gate, so another mode cannot enter between them.
     public async Task RestartOnlineAsync(int socksPort, CancellationToken cancellationToken = default)
     {
+        if (!SupportsOnline) throw new PlatformNotSupportedException();
         ValidateSocksPort(socksPort);
         await operations.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -120,7 +139,8 @@ public sealed class OfflineTorService : IPeerTorService
             var previous = snapshot.CurrentTask;
             var retryOf = requestedSocksPort.HasValue == socksPort.HasValue &&
                 previous?.State is "failed" or "interrupted" or "blocked" or "cancelled" ? previous.TaskId : null;
-            var sessionCommand = new WindowsTorSessionCommand(command.Executable, command.RuntimeInputs, socksPort);
+            var sessionCommand = command is WindowsTorSessionCommand windows
+                ? new WindowsTorSessionCommand(windows.Executable, windows.RuntimeInputs, socksPort) : command;
             try { orchestrator.Submit([new TaskSubmission(id, sessionCommand, [], SessionResources, retryOf)]); }
             catch (Exception error) when (IsJournalError(error))
             {
@@ -280,7 +300,7 @@ public sealed class OfflineTorService : IPeerTorService
             if (!active && !cleanupUnconfirmed)
                 lastError = !ready ? "The private data directory or journal is unavailable. Check ownership, permissions and another running instance." : status switch
                 {
-                    RuntimePackageStatus.Missing => "The reviewed Tor executable or its companion DLL is missing.",
+                    RuntimePackageStatus.Missing => "The reviewed Tor executable or a runtime dependency is missing.",
                     RuntimePackageStatus.Invalid => "The selected Tor package failed path or hash verification.",
                     RuntimePackageStatus.Blocked => "Could not read the reviewed Tor package from a local drive.",
                     _ => null
@@ -407,7 +427,7 @@ public sealed class OfflineTorService : IPeerTorService
             requestedSocksPort is int port ? new(port, authenticated && !stopRequested ? observation.Online?.SocksPort : null,
                 authenticated ? observation.Online?.TorVersion : null, authenticated ? observation.Online?.CircuitEstablished : null,
                 !closing && !stopRequested && onlineReady && onlineActions is not null) : null,
-            packageStatus == RuntimePackageStatus.Available ? command.Executable.Sha256 : null);
+            packageStatus == RuntimePackageStatus.Available ? command.Inputs[0].Sha256 : null);
         foreach (var channel in subscribers) channel.Writer.TryWrite(snapshot);
     }
 

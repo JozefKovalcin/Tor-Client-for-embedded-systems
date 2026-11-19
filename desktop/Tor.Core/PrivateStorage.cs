@@ -1,6 +1,7 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Runtime.Versioning;
+using System.Runtime.InteropServices;
 
 namespace Tor.Core;
 
@@ -84,6 +85,10 @@ public static class PrivateStorage
         }
         if (!OperatingSystem.IsWindows())
         {
+            if (OperatingSystem.IsLinux() && (Statx(-100, path, 0x100, 0x0b, out var info) != 0 ||
+                (info.Mask & 0x0b) != 0x0b || info.Uid != GetEffectiveUserId() ||
+                (info.Mode & 0xf000) != (directory ? 0x4000 : 0x8000)))
+                throw new UnauthorizedAccessException("Private storage must be the expected type and owned by the current Linux user.");
             if ((File.GetUnixFileMode(path) & (UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
                 UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
                 throw new UnauthorizedAccessException("Private directory must be owner-only");
@@ -103,4 +108,20 @@ public static class PrivateStorage
             if (!trusted) throw new UnauthorizedAccessException("Private directory grants access beyond owner/system/administrators");
         }
     }
+
+    // Linux statx has a fixed-width kernel ABI, including on x86_64 and ARM.
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct LinuxStatx
+    {
+        [FieldOffset(0)] public uint Mask;
+        [FieldOffset(20)] public uint Uid;
+        [FieldOffset(28)] public ushort Mode;
+    }
+
+    [DllImport("libc", EntryPoint = "statx")]
+    private static extern int Statx(int directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags,
+        uint mask, out LinuxStatx result);
+
+    [DllImport("libc", EntryPoint = "geteuid")]
+    private static extern uint GetEffectiveUserId();
 }

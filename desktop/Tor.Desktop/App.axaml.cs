@@ -23,7 +23,7 @@ public sealed partial class App : Application
             var (offline, unavailable, peerProfile, hostingIdentity, activeRuntime, canSelectRuntime) =
                 CreateOfflineService(desktop.Args ?? [], settings.Load(out _).PreferredRuntime);
             var model = new ShellViewModel(new SimulationTaskFeed(), new UiDispatcher(), settings,
-                offline, unavailable, showRealWhenUnavailable: OperatingSystem.IsWindows(),
+                offline, unavailable, showRealWhenUnavailable: OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
                 bundledRuntime: bundled, peerProfile: peerProfile, hostingIdentity: hostingIdentity,
                 activeRuntime: activeRuntime, hasVerifiedCustomRuntime: canSelectRuntime
                     ? () => WindowsRuntimeSelection.ForCurrentUser().ReadRuntime(bundled).IsCustom : null);
@@ -62,12 +62,16 @@ public sealed partial class App : Application
     private static (IOfflineTorService? Service, string? Error, PeerProfileStore? PeerProfile, HostedOnionStore? HostingIdentity,
         RuntimeSource? ActiveRuntime, bool CanSelectRuntime) CreateOfflineService(string[] args, RuntimeSource? preference)
     {
-        if (!OperatingSystem.IsWindows())
-            return (null, "Real Offline requires Windows. Demo uses simulated data.", null, null, null, false);
         bool canSelectRuntime = false;
         try
         {
             var options = OfflineLaunchOptions.Read(args);
+            if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
+                    System.Runtime.InteropServices.Architecture.X64)
+                return (OfflineTorService.CreateLinux(options.PackageDirectory, options.PrivateDirectory), null,
+                    null, null, options.ExplicitPackage ? RuntimeSource.CustomVerified : RuntimeSource.Bundled, false);
+            if (!OperatingSystem.IsWindows())
+                return (null, "Real Offline requires Windows or Linux x86_64. Demo uses simulated data.", null, null, null, false);
             canSelectRuntime = !options.ExplicitPackage;
             var runtime = WindowsRuntimeSelection.ForCurrentUser().ReadRuntime(options.PackageDirectory,
                 canSelectRuntime && preference != RuntimeSource.Bundled);

@@ -15,6 +15,29 @@ internal static class Program
 
     private static async Task Main(string[] args)
     {
+        if (args is ["--linux-smoke", var linuxPackage, var linuxState])
+        {
+            if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
+            Assert(!Directory.Exists(linuxState), "Use a fresh test state directory");
+            await using var app = OfflineTorService.CreateLinux(linuxPackage, linuxState);
+            await app.RefreshAsync();
+            Assert(app.Snapshot.PackageStatus == RuntimePackageStatus.Available && app.Snapshot.CanStart,
+                "Reviewed Linux Tor is available");
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                await app.StartAsync();
+                await Until(app, item => item.SessionStatus == TorSessionStatus.RunningOffline &&
+                    item.ControlStatus == TorControlStatus.Authenticated);
+                var running = app.Snapshot;
+                Assert(running.BootstrapPercent == 0 && running.Online is null && running.ProcessId is not null,
+                    "The owned Linux Tor authenticates offline without bootstrapping");
+                await app.StopAsync();
+                await Until(app, item => item.SessionStatus == TorSessionStatus.Stopped && item.ProcessId is null);
+                Assert(app.Snapshot.CurrentTask?.RawExitCode == 0, "Linux Tor shut down with exit zero");
+            }
+            Console.WriteLine("PASS reviewed Linux Tor SAFECOOKIE, offline start/stop, and restart");
+            return;
+        }
         if (args is ["--owned-child", var childPackage, var childState, var marker])
         {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();

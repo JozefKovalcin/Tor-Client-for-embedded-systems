@@ -147,7 +147,7 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
             new PageViewModel("Peers", "Pair contacts and exchange messages over Tor.", ShowPeers: true),
             new PageViewModel("Logs and Progress", "Task history and sanitized lifecycle events from this workspace.", ShowTasks: true),
             new PageViewModel("Settings", "Save your appearance, connection and workspace preferences.", ShowSettings: true)
-        }.Where(page => !page.ShowPeers || offline is IPeerTorService).ToArray();
+        }.Where(page => !page.ShowPeers || offline is IPeerTorService { SupportsOnline: true }).ToArray();
         Offline = offline is null ? null : new(offline, dispatcher, peerProfile, hostingIdentity);
         if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) Developer = new(dispatcher, bundledRuntime);
         OfflineUnavailableReason = offlineUnavailableReason;

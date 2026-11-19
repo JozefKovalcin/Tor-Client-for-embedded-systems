@@ -15,12 +15,13 @@ internal sealed record OfflineLaunchOptions(string PackageDirectory, string Priv
             else if (option == "--state-dir" && state is null) state = args[i];
             else throw new ArgumentException("Unknown or repeated launch option.");
         }
-        var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var localData = Environment.GetFolderPath(OperatingSystem.IsLinux()
+            ? Environment.SpecialFolder.UserProfile : Environment.SpecialFolder.LocalApplicationData);
         if (state is null && !Path.IsPathFullyQualified(localData))
             throw new IOException("Per-user application data is unavailable.");
         var install = Path.GetFullPath(AppContext.BaseDirectory);
         var resolvedPackage = Path.GetFullPath(package ?? Path.Combine(install, "tor-runtime"));
-        var resolvedState = Path.GetFullPath(state ?? Path.Combine(localData, "TorManagerOffline"));
+        var resolvedState = Path.GetFullPath(state ?? Path.Combine(localData, OperatingSystem.IsLinux() ? ".tor-manager" : "TorManagerOffline"));
         if (Overlaps(install, resolvedState) || Overlaps(resolvedPackage, resolvedState))
             throw new ArgumentException("Private state must be separate from the installation and runtime folders.");
         return new(resolvedPackage, resolvedState, package is not null);

@@ -188,6 +188,7 @@ public sealed class TaskOrchestrator : ITaskService, IAsyncDisposable
         DependencyProbeCommand p => new DependencyProbeCommand(p.Inputs.ToArray()),
         NativeLinuxBuildCommand p => new NativeLinuxBuildCommand(p.Request, p.BuildInputs.ToArray(), p.OutputRefs.ToArray()),
         WindowsTorSessionCommand p => new WindowsTorSessionCommand(p.Executable, p.RuntimeInputs.ToArray(), p.OnlineSocksPort),
+        LinuxTorSessionCommand p => p with { },
         WindowsDeveloperCommand p => p with { },
         _ => throw new InvalidDataException("Unrecognized typed command")
     };
@@ -312,7 +313,7 @@ public sealed class TaskOrchestrator : ITaskService, IAsyncDisposable
             try
             {
                 foreach (var input in item.Submission!.Command.Inputs) files.Verify(input);
-                if (item.Submission.Command is not WindowsTorSessionCommand)
+                if (item.Submission.Command is not (WindowsTorSessionCommand or LinuxTorSessionCommand))
                     item.Cancellation.CancelAfter(maximumTaskDuration);
                 item.Cancellation.Token.ThrowIfCancellationRequested();
                 var context = new TaskExecutionContext((phase, done, total, unit) =>
