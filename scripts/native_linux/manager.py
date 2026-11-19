@@ -21,6 +21,32 @@ PIN_FILES = ("config/native-linux/v1.json", "config/dependencies/manifest-v1.jso
              *(f"config/upstream/{name}.hash" for name in ("tor", "libopenssl", "libevent", "libzlib", "libseccomp")))
 
 
+def dependency_remedies(plan):
+    packages = {name: name for name in ("python3", "gcc", "make", "perl", "tar", "patch", "pkg-config", "bash", "git", "gperf")}
+    packages.update(dict.fromkeys(("ld", "ar", "ranlib", "strip"), "binutils"))
+    packages["gcc-target"] = "gcc"
+    remedies = {"native-tool-" + tool: f"Ubuntu package: {package}. Rescan after installation."
+                for tool, package in packages.items()}
+    remedies["native-tool-gperf"] += " Use Prepare installation plan when the reviewed archive is in the APT cache."
+    remedies.update(dict.fromkeys(("native-os", "native-architecture", "native-distroid", "native-distroversion",
+                                  "native-libcname", "native-libcversion"), "Use Ubuntu 24.04 x86_64 with glibc 2.39."))
+    remedies.update({
+        "native-libc-headers": "Ubuntu package: libc6-dev.",
+        "native-paths": "Select a local checkout, private existing build directory, and source cache using absolute paths without spaces.",
+        "native-ramavailablebytes": "Increase available host memory and rerun preflight.",
+        "native-diskfreebytes": "Select a build directory on a volume with sufficient free space.",
+        "source-provenance": "Select a clean, committed checkout that matches the Manager's source and policy pins.",
+    })
+    for stage in plan["stages"]:
+        if source := stage.get("source"):
+            remedies["source-" + source["name"]] = (
+                f"Place {source['archive']} in the selected source archive directory. SHA-256 {source['sha256']}.")
+    for row in plan["checks"]:
+        if row["id"].startswith("system-library-"):
+            remedies[row["id"]] = "Optional system probe. The native build uses the pinned source archive."
+    return remedies
+
+
 def read_ref(run, name):
     digest = packaging.stable_bytes(packaging.scoped_file(run, name), 65).decode("ascii").strip()
     if not preflight.SHA256.fullmatch(digest):
@@ -141,7 +167,9 @@ def operation(args, cancelled):
             raise ValueError("Expected a Manager build ID")
         run = workspace / args.run
         if args.action == "scan":
-            return executor.execution_plan(str(source), str(run), args.cache, root=source)
+            result = executor.execution_plan(str(source), str(run), args.cache, root=source)
+            result["remedies"] = dependency_remedies(result["preflight"])
+            return result
         if args.action == "build":
             result = executor.execute_build(str(source), str(run), args.cache, approved_input_sha256=args.approval,
                                             cancellation=cancelled, root=source,

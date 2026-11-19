@@ -193,7 +193,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         Report = "";
         _linuxRun = "run-" + Guid.NewGuid().ToString("N");
         var result = await LinuxDeveloperRunner.RunAsync("scan", SourceCheckout, Workspace, Sources, _linuxRun, "", AppendLog, token);
-        ReadDependencies(result.GetProperty("preflight").GetProperty("checks"), windows: false);
+        ReadDependencies(result.GetProperty("preflight").GetProperty("checks"), windows: false, result.GetProperty("remedies"));
         _ready = result.GetProperty("readyForExecution").GetBoolean();
         _approval = _ready ? result.GetProperty("executionInputSha256").GetString() : null;
         Status = _ready ? "Preflight AVAILABLE · approve the input digest to compile." : "Preflight BLOCKED.";
@@ -386,13 +386,17 @@ internal sealed class DeveloperViewModel : ObservableModel
         PlanDetails = "";
     }
 
-    internal void ReadDependencies(JsonElement items, bool windows)
+    internal void ReadDependencies(JsonElement items, bool windows, JsonElement remedies = default)
     {
-        SetDependencyGroups(items.EnumerateArray().Select(item => new DeveloperDependency(
-            Text(item, "id"), Text(item, "status"), Text(item, "requirement") +
-            (item.GetProperty("optional").GetBoolean() ? " · optional" : " · required"),
-            $"{Text(item, "detectedVersion")} {Text(item, "reason")}".Trim(), Text(item, "path"),
-            windows ? $"{Text(item, "installationMethod")} {Text(item, "sourceUrl")}".Trim() : Text(item, "owner"))).ToArray());
+        SetDependencyGroups(items.EnumerateArray().Select(item =>
+        {
+            var id = Text(item, "id");
+            var method = windows ? $"{Text(item, "installationMethod")} {Text(item, "sourceUrl")}".Trim()
+                : remedies.ValueKind == JsonValueKind.Object ? Text(remedies, id) : Text(item, "owner");
+            return new DeveloperDependency(id, Text(item, "status"), Text(item, "requirement") +
+                (item.GetProperty("optional").GetBoolean() ? " · optional" : " · required"),
+                $"{Text(item, "detectedVersion")} {Text(item, "reason")}".Trim(), Text(item, "path"), method);
+        }).ToArray());
     }
 
     private void SetDependencyGroups(IReadOnlyList<DeveloperDependency> rows)

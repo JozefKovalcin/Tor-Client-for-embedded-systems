@@ -12,6 +12,12 @@ from scripts.windows_developer import scan as developer
 
 
 class WindowsDeveloperScanTests(unittest.TestCase):
+    def test_recipe_remedies_identify_the_installation_root_and_package(self):
+        self.assertIn("mingw-w64-ucrt-x86_64-binutils", developer.dependency_remedy("windres"))
+        self.assertIn("Prepare installation plan", developer.dependency_remedy("patch"))
+        self.assertIn("MSYS2", developer.dependency_remedy("msys2-python"))
+        self.assertIn("Windows x64", developer.dependency_remedy("windows-host"))
+
     def test_wrong_msys2_architecture_is_not_available(self):
         with tempfile.TemporaryDirectory() as temporary:
             image = Path(temporary) / "msys-2.0.dll"

@@ -44,6 +44,14 @@ reviewed hashed allowlist; no wildcard copying is planned.
 
 ## Manager
 
+Open **Developer → Dependencies** to review the required tools and exact
+source archive names and hashes. **Prepare installation plan** can offer
+`gperf` 3.1-1build1 on Ubuntu 24.04 x86_64 when the reviewed package is in
+APT's local cache and a system authentication agent is available. Confirm
+that exact plan, then authenticate through the system dialog. The installer
+uses the local cache, checks the transaction before dpkg, and runs preflight
+again after the result. Other missing inputs show their manual remedy.
+
 On Ubuntu 24.04 x86_64, build the shared Avalonia project from the locked
 dependencies. Open **Developer**, enter the clean checkout and local archive
 cache, and select an existing private build workspace on a native path

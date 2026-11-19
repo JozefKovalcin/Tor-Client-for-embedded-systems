@@ -80,8 +80,9 @@ using (var linuxDependencies = JsonDocument.Parse("""
      {"id":"source-libseccomp","status":"INCOMPATIBLE","requirement":"Pinned archive","optional":false,"reason":"Hash mismatch","owner":"app-local"}]
     """))
 {
-    developer.ReadDependencies(linuxDependencies.RootElement, windows: false);
-    Check(developer.DependencyGroups[0].Rows.Single() is { Status: "UNKNOWN", Observation: "Version probe failed", Method: "package-manager" } &&
+    using var remedies = JsonDocument.Parse("""{"gperf":"Ubuntu package: gperf."}""");
+    developer.ReadDependencies(linuxDependencies.RootElement, windows: false, remedies.RootElement);
+    Check(developer.DependencyGroups[0].Rows.Single() is { Status: "UNKNOWN", Observation: "Version probe failed", Method: "Ubuntu package: gperf." } &&
         developer.DependencyGroups[1].Rows.Single() is { Name: "source-libseccomp", Status: "INCOMPATIBLE" },
         "Linux original status and reasons remain visible in the corresponding groups");
 }

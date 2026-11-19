@@ -27,6 +27,32 @@ BOOTSTRAP_URL = "https://www.msys2.org/docs/installer/"
 DOTNET_URL = "https://dotnet.microsoft.com/download/dotnet/11.0"
 
 
+def dependency_remedy(name):
+    if name in LOCAL_PACKAGE_INSTALLS:
+        return "Use Prepare installation plan with the reviewed, signed archive in the local MSYS2 cache."
+    actions = {
+        "windows-host": "Use a native Windows x64 installation.",
+        "host-python": r"Install Python 3.12+ x64 into a supported location such as C:\Program Files\Python314.",
+        "msys2": r"Use the official MSYS2 x64 installer for C:\msys64.",
+        "git": "Install Git for Windows to report checkout provenance.",
+        "autotools": "Optional for release archives. Use the MSYS2 autoconf package if needed.",
+        "windows-source-patch": "Use a verified Manager package containing the matching locked source patch.",
+        "output-location": "Select a local build directory without spaces and with an ordinary, accessible parent.",
+        "workspace-disk": "Select a build directory on a volume with sufficient space for staging.",
+        "dotnet-sdk": "Use the .NET 11.0.100 SDK only to build Manager itself.",
+        "dotnet-runtime": "Use the self-contained Manager or the pinned .NET 11.0.0 runtime.",
+    }
+    if name in actions:
+        return actions[name]
+    packages = dict.fromkeys(("ld", "ar", "ranlib", "strip", "windres", "objdump", "nm", "dlltool"),
+                             "mingw-w64-ucrt-x86_64-binutils")
+    packages.update(dict.fromkeys(("msys2-gcc", "msys2-gcc-target"), "mingw-w64-ucrt-x86_64-gcc"))
+    packages.update({"cygpath": "msys2-runtime", "gpg": "gnupg", "sha256sum": "coreutils", "msys2-python": "python",
+                     "ucrt-headers": "mingw-w64-ucrt-x86_64-headers", "ucrt-import-library": "mingw-w64-ucrt-x86_64-crt",
+                     "runtime-winpthread": "mingw-w64-ucrt-x86_64-libwinpthread"})
+    return f"MSYS2 UCRT64 package: {packages.get(name, name)}. Rescan after installation."
+
+
 def ordinary_path(path, *, directory=False):
     """Inspect local paths without following symlinks or Windows reparse points."""
     path = Path(path)
@@ -176,13 +202,13 @@ def scan(profile, cache, output, probe=None):
         host["osVersion"] = platform.version()
     rows = []
 
-    def add(name, requirement, observation, *, optional=False, phase="build", method="manual", url=None):
+    def add(name, requirement, observation, *, optional=False, phase="build", method=None, url=None):
         check = dependency_check(name, profile, observation["status"], requirement, observation["reason"],
                                  optional=optional, detected_version=observation.get("version"),
                                  architecture=observation.get("architecture"))
         require_valid("DependencyCheck", check)
         rows.append({**check, "name": name, "path": observation.get("path"), "phase": phase,
-                     "installationMethod": method, "sourceUrl": url})
+                     "installationMethod": method or dependency_remedy(name), "sourceUrl": url})
 
     status = "AVAILABLE" if host["os"] == "windows" and host["architecture"] == "x86_64" else "INCOMPATIBLE"
     add("windows-host", "Native Windows x64", _record(status, f"Observed {host['os']} {host['architecture']}", version=host.get("osVersion")))
@@ -208,14 +234,13 @@ def scan(profile, cache, output, probe=None):
         return {"profile": profile, "status": "BLOCKED", "host": host, "resources": resources, "dependencies": rows}
 
     msys_output = _file_observation(MSYS / "usr/bin/msys-2.0.dll", _require_pe)
-    add("msys2", "MSYS2 x64 at C:/msys64", msys_output, method="official installer", url=BOOTSTRAP_URL)
+    add("msys2", "MSYS2 x64 at C:/msys64", msys_output, url=BOOTSTRAP_URL)
     policy = json.loads((ROOT / "config/dependencies/manifest-v1.json").read_text(encoding="utf-8"))
     specs = {row["id"]: row for row in policy["tools"] if "windows" in row["oses"]}
     for name in (*TOOLS, "git"):
         observed = probe.tool(name)
         status, reason = _classified_tool(specs[name], observed)
         add(name, specs[name]["requirement"], {**observed, "status": status, "reason": reason}, optional=name == "git",
-            method="approved local MSYS2 package" if name in LOCAL_PACKAGE_INSTALLS else "manual",
             url=BOOTSTRAP_URL if name != "git" else None)
     for name in EXTRA:
         add(name, "Version observed in the MSYS2 recipe environment", probe.installed_tool(name, name),
@@ -226,7 +251,8 @@ def scan(profile, cache, output, probe=None):
         url=BOOTSTRAP_URL)
     python = probe.tool("python")
     status, reason = _classified_tool({"minimumVersion": [3, 12]}, python)
-    add("host-python", "Windows Python >=3.12 to run developer tooling", {**python, "status": status, "reason": reason})
+    add("host-python", "Windows Python >=3.12 to run developer tooling", {**python, "status": status, "reason": reason},
+        url="https://www.python.org/downloads/windows/")
     add("autotools", "Release archives supply configure and do not require regeneration", probe.autotools(), optional=True)
     add("ucrt-headers", "MinGW-w64 UCRT headers", _file_observation(MSYS / "ucrt64/include/_mingw.h", lambda file: None))
     add("ucrt-import-library", "UCRT import library", _file_observation(MSYS / "ucrt64/lib/libucrt.a", lambda file: None))
@@ -238,7 +264,8 @@ def scan(profile, cache, output, probe=None):
 
     for source in source_manifest()["sources"]:
         check = _file_observation(cache / source["archive"], lambda _: inspect_source(cache, source))
-        add("source-" + source["name"], f"Pinned {source['version']} archive and license SHA-256", check, url=source["url"], method="verified local archive")
+        add("source-" + source["name"], f"Pinned {source['version']} archive and license SHA-256", check, url=source["url"],
+            method=f"Place {source['archive']} in the selected source archive directory. SHA-256 {source['sha256']}.")
     for patch in source_manifest()["tor_source_patches"]:
         def verify(file):
             if sha256(file) != patch["sha256"]:

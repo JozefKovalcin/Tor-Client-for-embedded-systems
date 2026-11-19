@@ -17,6 +17,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.contracts import validate_contract
+from scripts.native_linux import manager
 from scripts.native_linux import preflight as native
 
 TEST_TMP = ROOT / "build/test-tmp"
@@ -92,6 +93,16 @@ class NativePlanTests(unittest.TestCase):
             self.assertTrue(set(row["dependsOn"]) <= seen)
             seen.add(row["id"])
         self.assertIn("source-libseccomp", seen)
+
+    def test_dependency_guidance_covers_recipe_and_exact_source_archives(self):
+        plan = self.plan(statuses={"native-tool-gcc": "MISSING", "source-tor": "INCOMPATIBLE"})
+        remedies = manager.dependency_remedies(plan)
+        self.assertTrue({row["id"] for row in plan["checks"] if not row["optional"]} <= remedies.keys())
+        self.assertIn("gcc", remedies["native-tool-gcc"])
+        self.assertIn("Prepare installation plan", remedies["native-tool-gperf"])
+        self.assertIn("tor-0.4.9.14.tar.gz", remedies["source-tor"])
+        self.assertIn(self.pins[0]["sha256"], remedies["source-" + self.pins[0]["name"]])
+        self.assertFalse(plan["readyForBuildPlan"])
 
     def test_wrong_abi_distro_architecture_and_toolchain_are_not_ready(self):
         for field, bad in (("libcName", "musl"), ("libcVersion", "2.40"), ("architecture", "arm64"),
