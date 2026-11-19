@@ -17,12 +17,12 @@ try
         await Offline.RunAsync();
         return 0;
     }
-    if (OperatingSystem.IsWindows() && args is ["--private-profile", var fresh])
+    if ((OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) && args is ["--private-profile", var fresh])
     {
         await Offline.PrivateProfileAsync(fresh);
         return 0;
     }
-    if (OperatingSystem.IsWindows() && args is ["--private-delivery", var freshDelivery])
+    if ((OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) && args is ["--private-delivery", var freshDelivery])
     {
         await Offline.PrivateDeliveryAsync(freshDelivery);
         return 0;
@@ -30,6 +30,12 @@ try
     if (OperatingSystem.IsWindows() && args is ["--native-disabled-policy", var offlineRuntime, var offlineState])
     {
         await PublicTor.VerifyDisabledPolicyAsync(offlineRuntime, offlineState);
+        return 0;
+    }
+    if (args is ["--public-cross", "--approve-public-tor", var role, var package, var peerState, var coordination] &&
+        (role == "host" || role == "client"))
+    {
+        await PublicTor.RunCrossPlatformAsync(role, package, peerState, coordination);
         return 0;
     }
     if (OperatingSystem.IsWindows() &&
@@ -203,18 +209,21 @@ internal static partial class Offline
         Check.That(expiring.Snapshot().Outbox.All(item => item.Status == PeerDeliveryStatus.Pending),
             "A full queue changed pending delivery state.");
         var security = Path.Combine(aPath, "peer-security");
-        var queueFile = Path.Combine(security, "delivery-" + b.Fingerprint + ".dpapi");
+        var queueFile = Path.Combine(security, "delivery-" + b.Fingerprint + PeerPrivateData.Extension);
         var queueLock = Path.ChangeExtension(queueFile, ".lock");
         using (var unavailable = new FileStream(queueLock, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             await Check.RejectAsync(() => Task.FromResult(expiring.Snapshot()),
                 "The delivery store ignored its exclusive writer lease.", typeof(IOException));
         byte[] previousQueue = File.ReadAllBytes(queueFile);
-        using (var preventReplace = new FileStream(queueFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        if (OperatingSystem.IsWindows())
+        {
+            using var preventReplace = new FileStream(queueFile, FileMode.Open, FileAccess.Read, FileShare.Read);
             await Check.RejectAsync(() =>
             {
                 expiring.SetHistoryEnabled(true);
                 return Task.CompletedTask;
             }, "Queue publication replaced a protected open file.", typeof(IOException), typeof(UnauthorizedAccessException));
+        }
         Check.That(File.ReadAllBytes(queueFile).SequenceEqual(previousQueue) &&
             !Directory.EnumerateFiles(security, "pending-delivery-*").Any() && !expiring.Snapshot().HistoryEnabled,
             "A failed atomic replacement leaked temporary state or changed the committed queue.");
@@ -242,7 +251,7 @@ internal static partial class Offline
                 "Unreadable local state was not classified as a private storage failure.", typeof(PeerDeliveryStorageException));
         }
         Console.WriteLine("PASS durable pre-send, lost ACK, pin-bound queues, restart deduplication, bidirectional ACK, TTL and opt-in history");
-        Console.WriteLine("PASS session-local Sent, queue and disk-full, writer contention, failed replacement and corrupt DPAPI refusal");
+        Console.WriteLine("PASS session-local Sent, queue and disk-full, writer contention, failed replacement and corrupt encrypted-state refusal");
     }
 
     private sealed class FixtureClock(DateTimeOffset utc) : TimeProvider
@@ -295,7 +304,8 @@ internal static partial class Offline
         }
         Console.WriteLine("PASS first-use consent, identity/pin restart, duplicate trust and persistent revocation");
 
-        var secret = Path.Combine(fresh, "peer-security", "local-identity.dpapi");
+        var extension = PeerPrivateData.Extension;
+        var secret = Path.Combine(fresh, "peer-security", "local-identity" + extension);
         byte[] encrypted = File.ReadAllBytes(secret);
         Check.That(encrypted.Length > 32, "Expected a protected credential.");
         File.WriteAllBytes(secret, [0x11, 0x22, 0x33]);
@@ -307,23 +317,23 @@ internal static partial class Offline
         Console.WriteLine("PASS malformed or lost identity fails closed without replacing credential");
         await Check.RejectAsync(() => Task.FromResult(reopened.RecoverIdentity(explicitlyApproved: false)),
             "The recovery path bypassed explicit consent.", typeof(InvalidOperationException));
-        var copy = Path.Combine(fresh, "peer-security", "local-identity-recovery.dpapi");
+        var copy = Path.Combine(fresh, "peer-security", "local-identity-recovery" + extension);
         var otherPath = Path.Combine(fresh, "other-profile");
         var another = new PeerProfileStore(otherPath);
         using var anotherIdentity = another.CreateIdentity();
-        File.Copy(Path.Combine(otherPath, "peer-security", "local-identity.dpapi"), copy, overwrite: true);
+        File.Copy(Path.Combine(otherPath, "peer-security", "local-identity" + extension), copy, overwrite: true);
         await Check.RejectAsync(() => Task.FromResult(reopened.RecoverIdentity(explicitlyApproved: true)),
-            "Recovery accepted a protected key from another profile.", typeof(InvalidDataException));
+            "Recovery accepted a protected key from another profile.", OperatingSystem.IsLinux() ? typeof(CryptographicException) : typeof(InvalidDataException));
         Check.That(File.ReadAllBytes(secret).SequenceEqual(new byte[] { 0x11, 0x22, 0x33 }),
             "An unrelated recovery file changed the primary credential.");
         File.WriteAllBytes(copy, encrypted);
         using var recovered = reopened.RecoverIdentity(explicitlyApproved: true);
         Check.That(recovered.Fingerprint == originalFingerprint && reopened.ReadContacts(recovered).Single().Revoked &&
             File.ReadAllBytes(secret).SequenceEqual(encrypted), "Recovery changed the TLS identity or contact revocation.");
-        string preserved = Directory.GetFiles(Path.GetDirectoryName(secret)!, "damaged-identity-*.dpapi").Single();
+        string preserved = Directory.GetFiles(Path.GetDirectoryName(secret)!, "damaged-identity-*" + extension).Single();
         Check.That(File.ReadAllBytes(preserved).SequenceEqual(new byte[] { 0x11, 0x22, 0x33 }),
             "Recovery discarded the corrupt state instead of preserving it privately.");
-        File.Move(secret, Path.Combine(Path.GetDirectoryName(secret)!, "fixture-removed-primary.dpapi"));
+        File.Move(secret, Path.Combine(Path.GetDirectoryName(secret)!, "fixture-removed-primary" + extension));
         using var recoveredMissing = reopened.RecoverIdentity(explicitlyApproved: true);
         Check.That(recoveredMissing.Fingerprint == originalFingerprint, "A missing primary restored a different identity.");
         Console.WriteLine("PASS explicit owner-private recovery preserves the original TLS identity, contacts and damaged bytes");
@@ -663,9 +673,9 @@ internal static partial class Offline
     }
 }
 
-[SupportedOSPlatform("windows")]
 internal static partial class PublicTor
 {
+    [SupportedOSPlatform("windows")]
     internal static async Task VerifyDisabledPolicyAsync(string package, string state)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -685,6 +695,7 @@ internal static partial class PublicTor
         Console.WriteLine("PASS pinned Tor accepted typed v3 ADD_ONION and DEL_ONION with networking disabled.");
     }
 
+    [SupportedOSPlatform("windows")]
     internal static async Task RunAsync(string package, string state)
     {
         var root = Path.GetFullPath(state);

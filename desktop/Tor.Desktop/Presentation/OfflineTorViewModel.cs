@@ -91,7 +91,7 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
     public string PackageText => _snapshot.PackageStatus switch
     {
         RuntimePackageStatus.Available => "Verified pinned runtime",
-        RuntimePackageStatus.Missing => "Tor executable or required DLL missing · Start blocked",
+        RuntimePackageStatus.Missing => "Tor executable or runtime dependency missing · Start blocked",
         RuntimePackageStatus.Invalid => "Runtime hash or path is invalid · Start blocked",
         RuntimePackageStatus.Blocked => "Runtime check blocked",
         _ => _refreshing ? "Checking pinned runtime…" : "Runtime verification pending"
@@ -135,9 +135,9 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
     public OfflineTorViewModel(IOfflineTorService service, IUiDispatcher dispatcher, PeerProfileStore? peerProfile = null,
         HostedOnionStore? hostingIdentity = null)
     {
-        Peer = service is IPeerTorService { SupportsOnline: true } peers ? new PeerViewModel(peers, peerProfile, dispatcher, hostingIdentity) : null;
+        Peer = service is IPeerTorService peers ? new PeerViewModel(peers, peerProfile, dispatcher, hostingIdentity) : null;
         _service = service;
-        _online = service is IOnlineTorService { SupportsOnline: true } online ? online : null;
+        _online = service as IOnlineTorService;
         _dispatcher = dispatcher;
         _snapshot = service.Snapshot;
         StartCommand = new(() => StartAsync(restart: false), () => ReportActionError("Start failed. Review the task and runtime status."),

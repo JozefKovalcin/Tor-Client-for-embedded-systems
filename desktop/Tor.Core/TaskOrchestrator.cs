@@ -365,7 +365,8 @@ public sealed class TaskOrchestrator : ITaskService, IAsyncDisposable
 
     private static string SafeFailureReason(TaskCommand? command, WindowsTorFailure? failure)
     {
-        if (command is not WindowsTorSessionCommand { OnlineSocksPort: not null }) return "adapter-failed";
+        if (command is not (WindowsTorSessionCommand { OnlineSocksPort: not null } or LinuxTorSessionCommand { OnlineSocksPort: not null }))
+            return "adapter-failed";
         return failure switch
         {
             WindowsTorFailure.SocksPortInUse => "socks-port-in-use",

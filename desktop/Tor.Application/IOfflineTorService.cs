@@ -32,7 +32,6 @@ public sealed record OnlineActionResult(OnlineActionStatus Status, string Messag
 public interface IOnlineTorService : IOfflineTorService
 {
     const int DefaultSocksPort = 9150;
-    bool SupportsOnline => true;
     Task StartOnlineAsync(int socksPort, CancellationToken cancellationToken = default);
     Task RestartOnlineAsync(int socksPort, CancellationToken cancellationToken = default);
     Task<OnlineActionResult> RequestNewIdentityAsync(CancellationToken cancellationToken = default);

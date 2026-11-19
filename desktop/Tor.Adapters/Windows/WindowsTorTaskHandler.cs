@@ -1,13 +1,10 @@
-using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
 using System.Runtime.Versioning;
 using Tor.Control;
 using Tor.Core;
 
 namespace Tor.Adapters.Windows;
 
-public interface IWindowsOnlineTorActions
+public interface ITorOnlineActions
 {
     Task<NewIdentityResult?> RequestNewIdentityAsync(CancellationToken token);
     Task<Socks5ConnectivityResult?> CheckConnectivityAsync(CancellationToken token);
@@ -17,10 +14,9 @@ public interface IWindowsOnlineTorActions
 /// <summary>Serial typed session runner. Cancellation stops the owned Tor before returning its raw exit.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsTorTaskHandler(PinnedWindowsRuntime runtime, string privateParent,
-    Action<TorRuntimeObservation>? observe = null) : ITaskHandler, IWindowsOnlineTorActions
+    Action<TorRuntimeObservation>? observe = null) : ITaskHandler, ITorOnlineActions
 {
-    private static readonly TimeSpan BootstrapDeadline = TimeSpan.FromMinutes(3);
-    private ActiveOnline? online;
+    private TorOnlineSession? online;
 
     public CommandKind Kind => CommandKind.WindowsTorSession;
     public async Task<TaskExecutionResult> ExecuteAsync(TaskCommand command, TaskExecutionContext context, CancellationToken token)
@@ -42,13 +38,16 @@ public sealed class WindowsTorTaskHandler(PinnedWindowsRuntime runtime, string p
         }
         await using var ownedSession = session;
         using var onlineLifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var onlineSession = tor.OnlineSocksPort is int socksPort ? new ActiveOnline(session, socksPort, onlineLifetime.Token) : null;
-        var monitor = onlineSession is null ? MonitorAsync(session, context, token) : MonitorOnlineAsync(onlineSession, context);
+        var onlineSession = tor.OnlineSocksPort is int socksPort
+            ? new TorOnlineSession(session.Control, session.ProcessId, session.Completion, socksPort, onlineLifetime.Token,
+                WindowsTcpOwner.OwnsListener, WindowsTcpOwner.OwnsPeer) : null;
+        Interlocked.Exchange(ref online, onlineSession);
+        var monitor = onlineSession is null ? MonitorAsync(session, context, token) : onlineSession.MonitorAsync(context, observe);
         try
         {
             await Task.WhenAny(session.Completion, monitor, Task.Delay(Timeout.Infinite, token)).ConfigureAwait(false);
             var expected = token.IsCancellationRequested;
-            var onlineFailure = monitor.Exception?.InnerException as OnlineSessionFailure;
+            var onlineFailure = monitor.Exception?.InnerException as TorOnlineSession.Failure;
             if (monitor.IsCompleted && !expected && !session.Completion.IsCompleted)
                 observe?.Invoke(new(session.ProcessId, false));
             Interlocked.Exchange(ref online, null);
@@ -58,8 +57,7 @@ public sealed class WindowsTorTaskHandler(PinnedWindowsRuntime runtime, string p
                 // Before authenticated SHUTDOWN, finish any already-issued bounded command.
                 // Cancelling it mid-reply would intentionally close the shared control transport.
                 await JoinMonitorAsync(monitor, onlineLifetime.Token).ConfigureAwait(false);
-                await onlineSession.IdentityGate.WaitAsync().ConfigureAwait(false);
-                onlineSession.IdentityGate.Release();
+                await onlineSession.DrainCommandsAsync().ConfigureAwait(false);
             }
             var outcome = await session.StopAsync().ConfigureAwait(false);
             observe?.Invoke(new(null, false, TerminationConfirmed: true));
@@ -86,199 +84,15 @@ public sealed class WindowsTorTaskHandler(PinnedWindowsRuntime runtime, string p
         }
     }
 
-    public async Task<NewIdentityResult?> RequestNewIdentityAsync(CancellationToken token)
-    {
-        var current = Volatile.Read(ref online);
-        if (current is null || !current.Ready || current.Session.Completion.IsCompleted) return null;
-        using var combined = CancellationTokenSource.CreateLinkedTokenSource(token, current.Token);
-        if (combined.IsCancellationRequested || !await current.IdentityGate.WaitAsync(0, combined.Token).ConfigureAwait(false))
-            return null;
-        try
-        {
-            if (combined.IsCancellationRequested) return null;
-            return await current.Session.Control.RequestNewIdentityAsync(combined.Token).ConfigureAwait(false);
-        }
-        finally { current.IdentityGate.Release(); }
-    }
+    public Task<NewIdentityResult?> RequestNewIdentityAsync(CancellationToken token) =>
+        Volatile.Read(ref online)?.RequestNewIdentityAsync(token) ?? Task.FromResult<NewIdentityResult?>(null);
 
-    public async Task<Socks5ConnectivityResult?> CheckConnectivityAsync(CancellationToken token)
-    {
-        var current = Volatile.Read(ref online);
-        if (current is null || !current.Ready || current.Session.Completion.IsCompleted ||
-            Interlocked.Exchange(ref current.ProbeRunning, 1) != 0) return null;
-        try
-        {
-            using var combined = CancellationTokenSource.CreateLinkedTokenSource(token, current.Token);
-            if (combined.IsCancellationRequested) return null;
-            var pid = current.Session.ProcessId;
-            return await Socks5ConnectivityProbe.CheckAsync(new(IPAddress.Loopback, current.SocksPort), combined.Token,
-                client => !current.Session.Completion.IsCompleted && !combined.IsCancellationRequested &&
-                          WindowsTcpOwner.OwnsPeer(pid, current.SocksPort, client)).ConfigureAwait(false);
-        }
-        finally { Volatile.Write(ref current.ProbeRunning, 0); }
-    }
+    public Task<Socks5ConnectivityResult?> CheckConnectivityAsync(CancellationToken token) =>
+        Volatile.Read(ref online)?.CheckConnectivityAsync(token) ?? Task.FromResult<Socks5ConnectivityResult?>(null);
 
-    public IOnionPeerTransport? GetPeerTransport()
-    {
-        var current = Volatile.Read(ref online);
-        return current is not null && current.Ready && !current.Token.IsCancellationRequested &&
-               !current.Session.Completion.IsCompleted ? new PeerTransport(current) : null;
-    }
+    public IOnionPeerTransport? GetPeerTransport() => Volatile.Read(ref online)?.GetPeerTransport();
 
-    private sealed class PeerTransport(ActiveOnline current) :
-        IPersistentOnionPeerTransport, IOwnedOnionPeerListener, IOnionDescriptorDiagnostics
-    {
-        public CancellationToken Lifetime => current.Token;
-
-        public Task<OnionAddress> HostAsync(int loopbackPort, CancellationToken token) =>
-            RegisterAsync(ct => current.Session.Control.AddOnionAsync(loopbackPort, ct), token);
-
-        public Task<(OnionAddress Address, OnionServiceKey Key)> GenerateHostAsync(int loopbackPort, CancellationToken token) =>
-            RegisterAsync(ct => current.Session.Control.GenerateOnionAsync(loopbackPort, ct), token);
-
-        public Task<OnionAddress> RestoreHostAsync(int loopbackPort, OnionAddress address, OnionServiceKey key, CancellationToken token) =>
-            RegisterAsync(ct => current.Session.Control.RestoreOnionAsync(loopbackPort, address, key, ct), token);
-
-        private async Task<T> RegisterAsync<T>(Func<CancellationToken, Task<T>> register, CancellationToken token)
-        {
-            using var combined = CancellationTokenSource.CreateLinkedTokenSource(token, Lifetime);
-            await current.IdentityGate.WaitAsync(combined.Token).ConfigureAwait(false);
-            try
-            {
-                await current.Session.Control.SubscribeOnionPublicationAsync(combined.Token).ConfigureAwait(false);
-                return await register(combined.Token).ConfigureAwait(false);
-            }
-            finally { current.IdentityGate.Release(); }
-        }
-
-        public async Task RemoveAsync(OnionAddress address)
-        {
-            if (Lifetime.IsCancellationRequested) return;
-            await current.IdentityGate.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                if (!Lifetime.IsCancellationRequested) await current.Session.Control.DeleteOnionAsync(address).ConfigureAwait(false);
-            }
-            finally { current.IdentityGate.Release(); }
-        }
-
-        public Task WaitForPublicationAsync(OnionAddress address, CancellationToken token) =>
-            current.Session.Control.WaitForOnionPublicationAsync(address, token);
-
-        public Task<OnionDescriptorObservation> ObserveDescriptorAsync(OnionAddress address, CancellationToken token) =>
-            current.Session.Control.ObserveDescriptorAsync(address, token);
-
-        public bool OwnsIncomingConnection(IPEndPoint listener, IPEndPoint peer) =>
-            peer.Address.Equals(IPAddress.Loopback) &&
-            !Lifetime.IsCancellationRequested && !current.Session.Completion.IsCompleted &&
-            WindowsTcpOwner.OwnsPeer(current.Session.ProcessId, peer.Port, listener);
-
-        public async Task<Stream> ConnectAsync(OnionAddress address, CancellationToken token)
-        {
-            using var combined = CancellationTokenSource.CreateLinkedTokenSource(token, Lifetime);
-            combined.CancelAfter(TimeSpan.FromSeconds(175));
-            var pid = current.Session.ProcessId;
-            Task<Stream> Connect(bool isolate = false) =>
-                OnionSocksConnection.ConnectAsync(new(IPAddress.Loopback, current.SocksPort), address,
-                    peer => !combined.IsCancellationRequested && current.Ready && !current.Session.Completion.IsCompleted &&
-                            WindowsTcpOwner.OwnsPeer(pid, current.SocksPort, peer), combined.Token, isolate);
-            try
-            {
-                try { return await Connect().ConfigureAwait(false); }
-                catch (IOException error) when (!combined.IsCancellationRequested && ShouldRefreshOnionDescriptor(error))
-                {
-                    if (!await current.Session.Control.RefreshOnionDescriptorAsync(address, combined.Token).ConfigureAwait(false))
-                        throw;
-                    return await Connect(isolate: true).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException) when (combined.IsCancellationRequested &&
-                !token.IsCancellationRequested && !Lifetime.IsCancellationRequested)
-            {
-                throw new OnionSocksTimeoutException(OnionSocksPhase.RecoveryBudget);
-            }
-        }
-    }
-
-    // Tor maps its native stream timeout to the standard SOCKS TTL-expired reply.
-    internal static bool ShouldRefreshOnionDescriptor(IOException error) =>
-        error is OnionSocksTimeoutException { Phase: OnionSocksPhase.OnionConnect } or
-            Socks5ConnectException { ReplyCode: 0x06 or 0xF0 or 0xF2 or 0xF3 or 0xF7 };
-
-    private async Task MonitorOnlineAsync(ActiveOnline current, TaskExecutionContext context)
-    {
-        var control = current.Session.Control;
-        var pid = current.Session.ProcessId;
-        var clock = Stopwatch.StartNew();
-        int? lastPercent = null;
-        TorRuntimeObservation? previous = null;
-        Interlocked.Exchange(ref online, current);
-        try
-        {
-            while (true)
-            {
-                current.Token.ThrowIfCancellationRequested();
-                var status = await control.GetOnlineStatusAsync().ConfigureAwait(false);
-                current.Token.ThrowIfCancellationRequested();
-                var listener = new IPEndPoint(IPAddress.Loopback, current.SocksPort);
-                if (status.SocksListeners.Count != 1 || !status.SocksListeners[0].Equals(listener) ||
-                    !WindowsTcpOwner.OwnsListener(pid, current.SocksPort))
-                    throw new OnlineSessionFailure(WindowsTorFailure.UnverifiedSocksListener);
-
-                var bootstrap = control.LatestBootstrap;
-                bool wasReady = current.Ready;
-                current.Ready = bootstrap?.Percent == 100 && status.CircuitEstablished == true;
-                var warning = WarningText(bootstrap?.Warning) ?? (bootstrap?.Percent == 100 && status.CircuitEstablished == false
-                    ? "No usable Tor circuit is currently established." : null);
-                var measurement = new TorRuntimeObservation(pid, true, BootstrapPercent: bootstrap?.Percent, BootstrapTag: bootstrap?.Tag,
-                    Online: new(current.SocksPort, status.TorVersion, status.CircuitEstablished, warning));
-                if (measurement != previous) observe?.Invoke(measurement);
-                if (previous is null || lastPercent != bootstrap?.Percent)
-                {
-                    if (bootstrap is not null) context.Report(TaskPhase.Executing, bootstrap.Percent, 100, "%");
-                    else context.Report(TaskPhase.Executing);
-                    lastPercent = bootstrap?.Percent;
-                }
-                previous = measurement;
-                if (current.Ready) clock.Stop();
-                else if (wasReady) clock.Restart();
-                if (clock.Elapsed >= BootstrapDeadline) throw new OnlineSessionFailure(WindowsTorFailure.BootstrapTimeout);
-                await Task.Delay(current.Ready ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(1), current.Token)
-                    .ConfigureAwait(false);
-            }
-        }
-        catch (Exception error) when (error is IOException and not OnlineSessionFailure or SocketException or InvalidOperationException ||
-            error is OperationCanceledException && !current.Token.IsCancellationRequested)
-        {
-            throw new OnlineSessionFailure(WindowsTorFailure.ControlLost);
-        }
-        finally { current.Ready = false; }
-    }
-
-    private static string? WarningText(BootstrapWarning? warning) => warning switch
-    {
-        BootstrapWarning.ConnectionRefused => "Tor reported a refused bootstrap connection and can retry.",
-        BootstrapWarning.ConnectionTimeout => "Tor reported a bootstrap connection timeout and can retry.",
-        BootstrapWarning.NoRoute => "Tor reported no route for a bootstrap connection.",
-        BootstrapWarning.IoError => "Tor reported an I/O error during bootstrap.",
-        BootstrapWarning.Other => "Tor reported a bootstrap warning.",
-        _ => null
-    };
-
-    private sealed class OnlineSessionFailure(WindowsTorFailure reason) : IOException("Online session monitor stopped")
-    {
-        public WindowsTorFailure Reason { get; } = reason;
-    }
-
-    private sealed class ActiveOnline(ManagedTorSession session, int socksPort, CancellationToken token)
-    {
-        public ManagedTorSession Session { get; } = session;
-        public int SocksPort { get; } = socksPort;
-        public CancellationToken Token { get; } = token;
-        public SemaphoreSlim IdentityGate { get; } = new(1, 1);
-        public volatile bool Ready;
-        public int ProbeRunning;
-    }
+    internal static bool ShouldRefreshOnionDescriptor(IOException error) => TorOnlineSession.ShouldRefreshOnionDescriptor(error);
 
     private async Task MonitorAsync(ManagedTorSession session, TaskExecutionContext context, CancellationToken token)
     {

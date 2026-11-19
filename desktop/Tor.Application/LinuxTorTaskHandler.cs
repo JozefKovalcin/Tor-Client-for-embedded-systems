@@ -13,16 +13,26 @@ using Tor.Core;
 namespace Tor.Application;
 
 [SupportedOSPlatform("linux")]
-internal sealed class LinuxTorTaskHandler(string package, string state, Action<TorRuntimeObservation> observe) : ITaskHandler
+internal sealed class LinuxTorTaskHandler(string package, string state, Action<TorRuntimeObservation> observe) : ITaskHandler, ITorOnlineActions
 {
     // Reviewed native Linux archive in reports/windows-task14-2026-11-19/README.md.
     internal static readonly VerifiedFile Executable = new("bin/tor", "6c4c0f0d85e3b8802c97c79f3ee55a0332802ceb8890103f07cd2035e771a886");
     public CommandKind Kind => CommandKind.LinuxTorSession;
+    private TorOnlineSession? online;
+
+    public Task<NewIdentityResult?> RequestNewIdentityAsync(CancellationToken token) =>
+        Volatile.Read(ref online)?.RequestNewIdentityAsync(token) ?? Task.FromResult<NewIdentityResult?>(null);
+
+    public Task<Socks5ConnectivityResult?> CheckConnectivityAsync(CancellationToken token) =>
+        Volatile.Read(ref online)?.CheckConnectivityAsync(token) ?? Task.FromResult<Socks5ConnectivityResult?>(null);
+
+    public IOnionPeerTransport? GetPeerTransport() => Volatile.Read(ref online)?.GetPeerTransport();
 
     public async Task<TaskExecutionResult> ExecuteAsync(TaskCommand command, TaskExecutionContext context, CancellationToken token)
     {
         if (command is not LinuxTorSessionCommand tor || tor.Executable != Executable)
             return new(null, BlockedReason: "unreviewed-runtime");
+        if (tor.OnlineSocksPort is < 1 or > 65535) return new(null, BlockedReason: "invalid-socks-port");
 
         PrivateStorage.RequireOwnerOnly(state);
         var run = Path.Combine(state, "session-" + Guid.NewGuid().ToString("N"));
@@ -43,11 +53,12 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
         var config = Path.Combine(run, "torrc");
         var cookiePath = Path.Combine(run, "control-cookie");
         var portPath = Path.Combine(run, "control-port");
+        var network = tor.OnlineSocksPort is int socksPort ? WindowsOnlineTorSettings.Configuration(socksPort) : "SocksPort 0\nDisableNetwork 1\n";
         await File.WriteAllTextAsync(defaults, "# Managed defaults\n", token).ConfigureAwait(false);
         await File.WriteAllTextAsync(config, $"DataDirectory {Quote(data)}\nCookieAuthFile {Quote(cookiePath)}\n" +
             $"ControlPortWriteToFile {Quote(portPath)}\nControlPort 127.0.0.1:auto\n" +
             "CookieAuthentication 1\nCookieAuthFileGroupReadable 0\nClientOnly 1\nRunAsDaemon 0\n" +
-            "SocksPort 0\nDisableNetwork 1\nSafeLogging 1\nLog warn stdout\n" +
+            network + "SafeLogging 1\nLog warn stdout\n" +
             $"__OwningControllerProcess {Environment.ProcessId.ToString(CultureInfo.InvariantCulture)}\n", token).ConfigureAwait(false);
         var start = new ProcessStartInfo(executable)
         {
@@ -65,6 +76,10 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
         var exit = process.WaitForExitAsync();
         var drains = Task.WhenAll(DiscardAsync(process.StandardOutput), DiscardAsync(process.StandardError));
         TorControlClient? control = null;
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
+        TorOnlineSession? onlineSession = null;
+        Task? monitor = null;
+        WindowsTorFailure? onlineFailure = null;
         bool authenticated = false;
         observe(new(process.Id, false, Authenticating: true));
         try
@@ -77,12 +92,22 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
             try { await control.AuthenticateAsync(cookie, startup.Token).ConfigureAwait(false); }
             finally { CryptographicOperations.ZeroMemory(cookie); }
             await control.TakeOwnershipAsync(startup.Token).ConfigureAwait(false);
-            await control.SubscribeBootstrapAsync(startup.Token).ConfigureAwait(false);
+            if (tor.OnlineSocksPort is int onlinePort)
+            {
+                await control.SubscribeOnlineAsync(startup.Token).ConfigureAwait(false);
+                await control.EnableNetworkAsync(startup.Token).ConfigureAwait(false);
+                onlineSession = new(control, process.Id, exit, onlinePort, lifetime.Token,
+                    LinuxTcpOwner.OwnsListener, LinuxTcpOwner.OwnsPeer);
+            }
+            else await control.SubscribeBootstrapAsync(startup.Token).ConfigureAwait(false);
             var bootstrap = await control.GetBootstrapAsync(startup.Token).ConfigureAwait(false);
             authenticated = true;
             observe(new(process.Id, true, BootstrapPercent: bootstrap?.Percent, BootstrapTag: bootstrap?.Tag));
             context.Report(TaskPhase.Executing);
-            await Task.WhenAny(exit, Task.Delay(Timeout.Infinite, token)).ConfigureAwait(false);
+            Interlocked.Exchange(ref online, onlineSession);
+            monitor = onlineSession?.MonitorAsync(context, observe) ?? Task.Delay(Timeout.Infinite, token);
+            await Task.WhenAny(exit, monitor, Task.Delay(Timeout.Infinite, token)).ConfigureAwait(false);
+            onlineFailure = (monitor.Exception?.InnerException as TorOnlineSession.Failure)?.Reason;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SocketException or
             OperationCanceledException or InvalidOperationException or ChannelClosedException) { }
@@ -90,6 +115,17 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
         {
             try
             {
+                Interlocked.Exchange(ref online, null);
+                await lifetime.CancelAsync().ConfigureAwait(false);
+                if (onlineSession is not null)
+                {
+                    if (monitor is not null)
+                    {
+                        try { await monitor.ConfigureAwait(false); }
+                        catch (Exception error) when (error is IOException or OperationCanceledException or InvalidOperationException) { }
+                    }
+                    await onlineSession.DrainCommandsAsync().ConfigureAwait(false);
+                }
                 if (!exit.IsCompleted && authenticated)
                 {
                     using var graceful = new CancellationTokenSource(TimeSpan.FromSeconds(3));
@@ -112,7 +148,7 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
             }
         }
         return new(unchecked((uint)process.ExitCode), FailureReason: token.IsCancellationRequested ? null :
-            authenticated ? "unexpected-tor-exit" : "tor-startup-failed");
+            authenticated ? "unexpected-tor-exit" : "tor-startup-failed", WindowsFailure: onlineFailure);
     }
 
     private static async Task<int> WaitForControlAsync(Process process, string portPath, string cookiePath, CancellationToken token)

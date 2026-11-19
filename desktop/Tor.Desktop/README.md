@@ -136,3 +136,19 @@ production W5 bindings and orchestration stay owned by W5. The UI dispatcher
 owns collection updates. Future integration must retain sequence ordering,
 bounded sanitized logs, cancellation, and actual availability/qualification
 labels, without putting process or shell execution in views.
+
+## Linux x86_64 Run Only
+
+On Ubuntu 24.04 x86_64, launch `dotnet Tor.Desktop.dll` with .NET 11. The app
+looks for `tor-runtime/bin/tor` next to the published application. An independently
+reviewed copy of the same runtime can be selected with `--tor-package` and an
+absolute package directory. The Linux executable must match the Tor 0.4.9.14
+SHA-256 recorded in [Task 14 evidence](../../reports/windows-task14-2026-11-19/README.md).
+
+Use **Real Offline** to verify the packaged Tor and its authenticated local
+control. For peer traffic, choose **Real Online**, wait for bootstrap, and pair
+the remote fingerprint using a trusted channel. **Peers** can host a saved v3
+address. A separate private profile can be chosen with `--state-dir`; the Linux
+default is `$HOME/.tor-manager`. Preserve this endpoint directory for reconnect
+and identity recovery. The Linux peer profile key resides in owner-only local
+storage and is included in the confidentiality boundary of that directory.

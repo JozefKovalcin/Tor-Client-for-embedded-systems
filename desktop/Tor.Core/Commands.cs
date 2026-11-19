@@ -18,7 +18,7 @@ public sealed record NativeLinuxBuildCommand(VerifiedFile Request, IReadOnlyList
 public sealed record WindowsTorSessionCommand(VerifiedFile Executable, IReadOnlyList<VerifiedFile> RuntimeInputs,
     int? OnlineSocksPort = null)
     : TaskCommand(CommandKind.WindowsTorSession, new[] { Executable }.Concat(RuntimeInputs).ToArray(), Array.Empty<string>());
-public sealed record LinuxTorSessionCommand(VerifiedFile Executable)
+public sealed record LinuxTorSessionCommand(VerifiedFile Executable, int? OnlineSocksPort = null)
     : TaskCommand(CommandKind.LinuxTorSession, new[] { Executable }, Array.Empty<string>());
 public sealed record WindowsDeveloperCommand(WindowsDeveloperAction Action, string Profile, string Sources,
     string Workspace, string? Approval = null, string? BuildId = null)

@@ -69,7 +69,7 @@ public sealed partial class App : Application
             if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
                     System.Runtime.InteropServices.Architecture.X64)
                 return (OfflineTorService.CreateLinux(options.PackageDirectory, options.PrivateDirectory), null,
-                    null, null, options.ExplicitPackage ? RuntimeSource.CustomVerified : RuntimeSource.Bundled, false);
+                    new PeerProfileStore(options.PrivateDirectory), new HostedOnionStore(options.PrivateDirectory), RuntimeSource.Bundled, false);
             if (!OperatingSystem.IsWindows())
                 return (null, "Real Offline requires Windows or Linux x86_64. Demo uses simulated data.", null, null, null, false);
             canSelectRuntime = !options.ExplicitPackage;

@@ -15,7 +15,7 @@ public sealed class HostedOnionStore(string privateProfile)
     private const int MaxProtectedSize = 4096;
     private readonly string profile = Path.GetFullPath(privateProfile);
     private string DirectoryPath => Path.Combine(profile, "onion-hosting");
-    private string IdentityPath => Path.Combine(DirectoryPath, "identity.dpapi");
+    private string IdentityPath => Path.Combine(DirectoryPath, "identity" + PeerPrivateData.Extension);
 
     public OnionAddress? ReadAddress()
     {
@@ -66,7 +66,7 @@ public sealed class HostedOnionStore(string privateProfile)
         if (file.Length is < 1 or > MaxProtectedSize) throw new InvalidDataException("Invalid protected hosting identity length.");
         var protectedBytes = new byte[(int)file.Length];
         file.ReadExactly(protectedBytes);
-        byte[] clear = PeerPrivateData.Unprotect(protectedBytes);
+        byte[] clear = PeerPrivateData.Unprotect(protectedBytes, profile);
         try
         {
             if (clear.Length != HeaderSize + AddressSize + OnionServiceKey.ByteLength ||
@@ -88,7 +88,7 @@ public sealed class HostedOnionStore(string privateProfile)
             "TOH1"u8.CopyTo(clear);
             Encoding.ASCII.GetBytes(address.Host, clear.AsSpan(HeaderSize, AddressSize));
             key.CopyTo(clear.AsSpan(HeaderSize + AddressSize));
-            protectedBytes = PeerPrivateData.Protect(clear);
+            protectedBytes = PeerPrivateData.Protect(clear, profile);
         }
         finally { CryptographicOperations.ZeroMemory(clear); }
 

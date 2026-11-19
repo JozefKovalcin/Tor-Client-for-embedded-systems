@@ -21,7 +21,7 @@ public sealed class OfflineTorService : IPeerTorService
     private TaskOrchestrator? core;
     private CancellationTokenSource? monitorCancellation;
     private Task? monitor, run, dispose;
-    private IWindowsOnlineTorActions? onlineActions;
+    private ITorOnlineActions? onlineActions;
     private bool packageBound, storageReady, active, stopRequested, closing, cleanupUnconfirmed;
     private string? taskId, lastError;
     private int? requestedSocksPort;
@@ -70,7 +70,6 @@ public sealed class OfflineTorService : IPeerTorService
     }
 
     public OfflineTorSnapshot Snapshot { get { lock (gate) return snapshot; } }
-    public bool SupportsOnline => command is WindowsTorSessionCommand;
 
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
@@ -87,7 +86,6 @@ public sealed class OfflineTorService : IPeerTorService
 
     public Task StartOnlineAsync(int socksPort, CancellationToken cancellationToken = default)
     {
-        if (!SupportsOnline) throw new PlatformNotSupportedException();
         ValidateSocksPort(socksPort);
         return StartModeAsync(socksPort, cancellationToken);
     }
@@ -95,7 +93,6 @@ public sealed class OfflineTorService : IPeerTorService
     // Stop and admission share the same operations gate, so another mode cannot enter between them.
     public async Task RestartOnlineAsync(int socksPort, CancellationToken cancellationToken = default)
     {
-        if (!SupportsOnline) throw new PlatformNotSupportedException();
         ValidateSocksPort(socksPort);
         await operations.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -139,8 +136,12 @@ public sealed class OfflineTorService : IPeerTorService
             var previous = snapshot.CurrentTask;
             var retryOf = requestedSocksPort.HasValue == socksPort.HasValue &&
                 previous?.State is "failed" or "interrupted" or "blocked" or "cancelled" ? previous.TaskId : null;
-            var sessionCommand = command is WindowsTorSessionCommand windows
-                ? new WindowsTorSessionCommand(windows.Executable, windows.RuntimeInputs, socksPort) : command;
+            TaskCommand sessionCommand = command switch
+            {
+                WindowsTorSessionCommand windows => new WindowsTorSessionCommand(windows.Executable, windows.RuntimeInputs, socksPort),
+                LinuxTorSessionCommand linux => linux with { OnlineSocksPort = socksPort },
+                _ => throw new InvalidOperationException("Unsupported session command")
+            };
             try { orchestrator.Submit([new TaskSubmission(id, sessionCommand, [], SessionResources, retryOf)]); }
             catch (Exception error) when (IsJournalError(error))
             {
@@ -211,7 +212,7 @@ public sealed class OfflineTorService : IPeerTorService
         lock (gate) return snapshot.Online?.CanUseOnlineActions == true ? onlineActions?.GetPeerTransport() : null;
     }
 
-    private async Task<T?> RunOnlineActionAsync<T>(Func<IWindowsOnlineTorActions, CancellationToken, Task<T?>> start,
+    private async Task<T?> RunOnlineActionAsync<T>(Func<ITorOnlineActions, CancellationToken, Task<T?>> start,
         CancellationToken cancellationToken) where T : struct
     {
         Task<T?> pending;
@@ -371,7 +372,7 @@ public sealed class OfflineTorService : IPeerTorService
             lock (gate)
             {
                 core = opened;
-                onlineActions = handlers.SingleOrDefault() as IWindowsOnlineTorActions;
+                onlineActions = handlers.SingleOrDefault() as ITorOnlineActions;
             }
             packageBound = store is not null;
             monitorCancellation = cancellation;
@@ -451,7 +452,7 @@ public sealed class OfflineTorService : IPeerTorService
     private static string OnlineFailure(string? reason) => reason switch
     {
         "socks-port-in-use" => "The selected loopback SOCKS5 port is already in use. Choose another port and retry.",
-        "socks-port-unavailable" => "Windows refused the selected loopback SOCKS5 port. Choose another port and retry.",
+        "socks-port-unavailable" => "The operating system refused the loopback SOCKS5 port. Choose another port and retry.",
         "unverified-socks-listener" => "Tor did not provide the expected owned loopback SOCKS5 listener. The session stopped.",
         "tor-bootstrap-timeout" => "Tor could not establish a circuit before the bootstrap deadline. Check the network and retry.",
         "tor-control-lost" => "The authenticated Tor control connection became unavailable. The session stopped.",

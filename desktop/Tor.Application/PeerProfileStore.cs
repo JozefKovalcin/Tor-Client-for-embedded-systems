@@ -11,8 +11,8 @@ public sealed record TrustedPeer(string Label, string Fingerprint, string? Onion
 /// <summary>Owns the local TLS key and an explicitly curated, immutable-pin trust store for one profile.</summary>
 public sealed class PeerProfileStore
 {
-    private const string IdentityName = "local-identity.dpapi";
-    private const string RecoveryName = "local-identity-recovery.dpapi";
+    private static readonly string IdentityName = "local-identity" + PeerPrivateData.Extension;
+    private static readonly string RecoveryName = "local-identity-recovery" + PeerPrivateData.Extension;
     private const int Limit = 64 * 1024, MaxPeers = 128;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string root;
@@ -68,7 +68,7 @@ public sealed class PeerProfileStore
                 catch (CryptographicException)
                 {
                     // Keep the previous protected bytes inside the private directory.
-                    Write("damaged-identity-" + Guid.NewGuid().ToString("N") + ".dpapi", previous, replace: false);
+                    Write("damaged-identity-" + Guid.NewGuid().ToString("N") + PeerPrivateData.Extension, previous, replace: false);
                 }
             }
             Write(IdentityName, recovery, replace: present);
@@ -84,9 +84,9 @@ public sealed class PeerProfileStore
         catch { identity.Dispose(); throw; }
     }
 
-    private static PeerIdentity OpenProtectedIdentity(byte[] payload)
+    private PeerIdentity OpenProtectedIdentity(byte[] payload)
     {
-        byte[] clear = PeerPrivateData.Unprotect(payload);
+        byte[] clear = PeerPrivateData.Unprotect(payload, root);
         try
         {
             return PeerIdentity.LoadPrivateCertificate(clear);
@@ -96,7 +96,7 @@ public sealed class PeerProfileStore
 
     public PeerIdentity CreateIdentity()
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
         string parent = Path.GetDirectoryName(root)!;
         if (!Exists(parent))
         {
@@ -115,7 +115,7 @@ public sealed class PeerProfileStore
             try
             {
                 Write("contacts.json", JsonSerializer.SerializeToUtf8Bytes(new ContactFile(1, identity.Fingerprint, []), Json), replace: false);
-                Write(IdentityName, PeerPrivateData.Protect(pfx), replace: false);
+                Write(IdentityName, PeerPrivateData.Protect(pfx, root), replace: false);
                 return identity;
             }
             catch { identity.Dispose(); throw; }

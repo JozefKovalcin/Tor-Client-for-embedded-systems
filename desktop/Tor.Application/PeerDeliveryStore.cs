@@ -39,7 +39,7 @@ public sealed class PeerDeliveryStore
         root = securityRoot;
         local = Convert.ToHexString(PeerIdentity.ParseFingerprint(localFingerprint));
         remote = Convert.ToHexString(PeerIdentity.ParseFingerprint(peerFingerprint));
-        path = Path.Combine(root, "delivery-" + remote + ".dpapi");
+        path = Path.Combine(root, "delivery-" + remote + PeerPrivateData.Extension);
         writer = Path.Combine(root, "delivery-" + remote + ".lock");
         this.clock = clock ?? TimeProvider.System;
         this.publish = publish ?? (static (source, destination) => File.Move(source, destination, overwrite: true));
@@ -148,7 +148,7 @@ public sealed class PeerDeliveryStore
         if (stream.Length is < 1 or > MaximumBytes + 8192) throw new InvalidDataException("Invalid encrypted delivery file size.");
         var protectedData = new byte[(int)stream.Length];
         stream.ReadExactly(protectedData);
-        var clear = PeerPrivateData.Unprotect(protectedData);
+        var clear = PeerPrivateData.Unprotect(protectedData, root);
         try
         {
             var data = JsonSerializer.Deserialize<QueueFile>(clear, Json);
@@ -189,7 +189,7 @@ public sealed class PeerDeliveryStore
         byte[] protectedData;
         try
         {
-            protectedData = PeerPrivateData.Protect(clear);
+            protectedData = PeerPrivateData.Protect(clear, root);
         }
         finally { CryptographicOperations.ZeroMemory(clear); }
         string temp = Path.Combine(root, "pending-delivery-" + Guid.NewGuid().ToString("N"));
