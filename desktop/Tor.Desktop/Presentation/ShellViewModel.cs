@@ -143,7 +143,7 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
         };
         _offlinePages = new[]
         {
-            new PageViewModel("Dashboard", "Start and monitor the verified Windows Tor runtime.", ShowOffline: true),
+            new PageViewModel("Dashboard", "Start and monitor the verified Tor runtime.", ShowOffline: true),
             new PageViewModel("Peers", "Pair contacts and exchange messages over Tor.", ShowPeers: true),
             new PageViewModel("Logs and Progress", "Task history and sanitized lifecycle events from this workspace.", ShowTasks: true),
             new PageViewModel("Settings", "Save your appearance, connection and workspace preferences.", ShowSettings: true)
