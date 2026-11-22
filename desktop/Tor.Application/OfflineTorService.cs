@@ -11,10 +11,12 @@ namespace Tor.Application;
 public sealed class OfflineTorService : IPeerTorService
 {
     private static readonly ResourceRequest SessionResources = new(1, 0, 0, false);
-    private readonly string packageDirectory;
+    private string packageDirectory;
     private readonly string privateDirectory;
-    private readonly TaskCommand command;
-    private readonly Func<Action<TorRuntimeObservation>, ITaskHandler> handlerFactory;
+    private TaskCommand command;
+    private Func<Action<TorRuntimeObservation>, ITaskHandler> handlerFactory;
+    private readonly (string Directory, TaskCommand Command, Func<Action<TorRuntimeObservation>, ITaskHandler> Handler) original;
+    private Action? verifySelectedArchive;
     private readonly SemaphoreSlim operations = new(1, 1);
     private readonly object gate = new();
     private readonly List<Channel<OfflineTorSnapshot>> subscribers = [];
@@ -49,15 +51,20 @@ public sealed class OfflineTorService : IPeerTorService
         : this(packageDirectory, privateDirectory, (TaskCommand)command, createHandler) { }
 
     [SupportedOSPlatform("linux")]
-    public static OfflineTorService CreateLinux(string packageDirectory, string privateDirectory)
+    public static OfflineTorService CreateLinux(string packageDirectory, string privateDirectory) =>
+        CreateLinux(packageDirectory, privateDirectory, LinuxTorTaskHandler.Executable);
+
+    [SupportedOSPlatform("linux")]
+    internal static OfflineTorService CreateLinux(string packageDirectory, string privateDirectory, VerifiedFile pin)
     {
         if (!OperatingSystem.IsLinux() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture !=
                 System.Runtime.InteropServices.Architecture.X64)
             throw new PlatformNotSupportedException("Linux x86_64 Tor runtime required.");
         packageDirectory = Path.GetFullPath(packageDirectory);
         privateDirectory = Path.GetFullPath(privateDirectory);
-        return new(packageDirectory, privateDirectory, new LinuxTorSessionCommand(LinuxTorTaskHandler.Executable),
-            observe => new LinuxTorTaskHandler(packageDirectory, privateDirectory, observe));
+        if (pin.Ref != "bin/tor") throw new InvalidDataException("Expected the approved Linux Tor executable.");
+        return new(packageDirectory, privateDirectory, new LinuxTorSessionCommand(pin),
+            observe => new LinuxTorTaskHandler(packageDirectory, privateDirectory, pin, observe));
     }
 
     private OfflineTorService(string packageDirectory, string privateDirectory, TaskCommand command,
@@ -67,6 +74,34 @@ public sealed class OfflineTorService : IPeerTorService
         this.privateDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(privateDirectory));
         this.command = command;
         handlerFactory = createHandler;
+        original = (this.packageDirectory, command, createHandler);
+    }
+
+    public async Task SelectRuntimeAsync(PortableBuilds catalogue, PortableBuild? build, CancellationToken token = default,
+        string? bundledDirectory = null)
+    {
+        await operations.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            lock (gate)
+                if (active || closing || cleanupUnconfirmed)
+                    throw new InvalidOperationException("Stop the current Tor session before changing runtime.");
+            var candidate = await Task.Run(() =>
+            {
+                if (build is not null) return catalogue.OpenSession(build, privateDirectory);
+                if (bundledDirectory is null) return null;
+                if (OperatingSystem.IsWindows())
+                    return CreateWindows(bundledDirectory, privateDirectory);
+                return OperatingSystem.IsLinux() ? CreateLinux(bundledDirectory, privateDirectory) : null;
+            }, token).ConfigureAwait(false);
+            await CloseCoreAsync().ConfigureAwait(false);
+            (packageDirectory, command, handlerFactory) = candidate is null ? original :
+                (candidate.packageDirectory, candidate.command, candidate.handlerFactory);
+            verifySelectedArchive = build is null ? null : () => catalogue.VerifySelection(build);
+            packageBound = false;
+            await PreflightAsync(createState: false, token).ConfigureAwait(false);
+        }
+        finally { operations.Release(); }
     }
 
     public OfflineTorSnapshot Snapshot { get { lock (gate) return snapshot; } }
@@ -279,6 +314,7 @@ public sealed class OfflineTorService : IPeerTorService
         var (status, store) = await Task.Run(ProbePackage, token).ConfigureAwait(false);
         bool available = status == RuntimePackageStatus.Available;
         bool ready;
+        string? recoveryError = null;
         try
         {
             ready = await Task.Run(() => CheckPrivateDirectory(createState && available), token).ConfigureAwait(false);
@@ -288,6 +324,19 @@ public sealed class OfflineTorService : IPeerTorService
             {
                 await CloseCoreAsync().ConfigureAwait(false);
                 await Task.Run(() => OpenCore(store), token).ConfigureAwait(false);
+            }
+            if (ready && !IsActive() && core is not null)
+            {
+                try
+                {
+                    Func<int, int, bool>? listener = OperatingSystem.IsLinux() ? LinuxTcpOwner.OwnsListener : null;
+                    await Task.Run(() => OwnedTorRecovery.ReconcileAsync(privateDirectory, listener, token), token).ConfigureAwait(false);
+                }
+                catch (Exception error) when (IsJournalError(error) || error is System.ComponentModel.Win32Exception)
+                {
+                    ready = false;
+                    recoveryError = "The previous Tor session could not be verified and cleared. Wait for it to exit and retry.";
+                }
             }
         }
         catch (Exception error) when (IsJournalError(error) || error is ArgumentException)
@@ -299,7 +348,7 @@ public sealed class OfflineTorService : IPeerTorService
             packageStatus = status;
             storageReady = ready;
             if (!active && !cleanupUnconfirmed)
-                lastError = !ready ? "The private data directory or journal is unavailable. Check ownership, permissions and another running instance." : status switch
+                lastError = !ready ? recoveryError ?? "The private data directory or journal is unavailable. Check ownership, permissions and another running instance." : status switch
                 {
                     RuntimePackageStatus.Missing => "The reviewed Tor executable or a runtime dependency is missing.",
                     RuntimePackageStatus.Invalid => "The selected Tor package failed path or hash verification.",
@@ -316,6 +365,7 @@ public sealed class OfflineTorService : IPeerTorService
         VerifiedFileStore? store = null;
         try
         {
+            verifySelectedArchive?.Invoke();
             RequireLocalPath(packageDirectory);
             store = new VerifiedFileStore(packageDirectory);
             foreach (var input in command.Inputs) store.Verify(input);
@@ -323,7 +373,8 @@ public sealed class OfflineTorService : IPeerTorService
         }
         catch (Exception error) when (error is DirectoryNotFoundException or FileNotFoundException)
         { return (RuntimePackageStatus.Missing, store); }
-        catch (Exception error) when (error is InvalidDataException or ArgumentException)
+        catch (Exception error) when (error is InvalidDataException or ArgumentException or System.Text.Json.JsonException
+            or KeyNotFoundException or FormatException)
         { return (RuntimePackageStatus.Invalid, store); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         { return (RuntimePackageStatus.Blocked, store); }

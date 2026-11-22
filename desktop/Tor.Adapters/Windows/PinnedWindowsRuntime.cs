@@ -18,6 +18,9 @@ public sealed class PinnedWindowsRuntime
     public IReadOnlyList<VerifiedFile> RuntimePins { get; }
     public bool IsCustom => generation is not null;
     public PinnedWindowsRuntime(string existingPackageDirectory) : this(existingPackageDirectory, null, null, false, null) { }
+    public static PinnedWindowsRuntime FromVerifiedFiles(string directory, IEnumerable<VerifiedFile> files) =>
+        new(directory, files.Select(file => new RuntimeCandidateFile(file.Ref, file.Sha256)).ToArray(),
+            null, false, "portable");
     internal PinnedWindowsRuntime(string existingPackageDirectory, RuntimeCandidateFile[]? inputs,
         WindowsRuntimeSelection? selection, bool checkSelection, string? generation)
     {

@@ -136,6 +136,7 @@ public sealed class ManagedTorSession : IAsyncDisposable
             processStarted = true;
             job.Assign(process);
             session = new ManagedTorSession(process, job, locks, root);
+            OwnedTorRecovery.Record(process, root, runtime.ExecutablePin.Sha256);
             observe?.Invoke(new(process.Id, false, Authenticating: true));
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             startup.CancelAfter(TimeSpan.FromSeconds(15));

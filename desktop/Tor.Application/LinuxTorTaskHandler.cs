@@ -13,7 +13,8 @@ using Tor.Core;
 namespace Tor.Application;
 
 [SupportedOSPlatform("linux")]
-internal sealed class LinuxTorTaskHandler(string package, string state, Action<TorRuntimeObservation> observe) : ITaskHandler, ITorOnlineActions
+internal sealed class LinuxTorTaskHandler(string package, string state, VerifiedFile executablePin,
+    Action<TorRuntimeObservation> observe) : ITaskHandler, ITorOnlineActions
 {
     // Reviewed native Linux archive in reports/windows-task14-2026-11-19/README.md.
     internal static readonly VerifiedFile Executable = new("bin/tor", "6c4c0f0d85e3b8802c97c79f3ee55a0332802ceb8890103f07cd2035e771a886");
@@ -30,7 +31,7 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
 
     public async Task<TaskExecutionResult> ExecuteAsync(TaskCommand command, TaskExecutionContext context, CancellationToken token)
     {
-        if (command is not LinuxTorSessionCommand tor || tor.Executable != Executable)
+        if (command is not LinuxTorSessionCommand tor || tor.Executable != executablePin)
             return new(null, BlockedReason: "unreviewed-runtime");
         if (tor.OnlineSocksPort is < 1 or > 65535) return new(null, BlockedReason: "invalid-socks-port");
 
@@ -40,11 +41,11 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
         var staged = Path.Combine(run, "bin");
         PrivateStorage.CreateNewDirectory(staged);
         var executable = Path.Combine(staged, "tor");
-        await using (var source = File.OpenRead(new VerifiedFileStore(package).Resolve(Executable.Ref)))
+        await using (var source = File.OpenRead(new VerifiedFileStore(package).Resolve(executablePin.Ref)))
         await using (var output = PrivateStorage.OpenPrivateFile(executable, FileMode.CreateNew))
             await source.CopyToAsync(output, token).ConfigureAwait(false);
         File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        new VerifiedFileStore(run).Verify(Executable);
+        new VerifiedFileStore(run).Verify(executablePin);
 
         var data = Path.Combine(state, "tor-state");
         if (!Directory.Exists(data)) PrivateStorage.CreateNewDirectory(data);
@@ -84,6 +85,7 @@ internal sealed class LinuxTorTaskHandler(string package, string state, Action<T
         observe(new(process.Id, false, Authenticating: true));
         try
         {
+            OwnedTorRecovery.Record(process, run, executablePin.Sha256);
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
             startup.CancelAfter(TimeSpan.FromSeconds(15));
             int port = await WaitForControlAsync(process, portPath, cookiePath, startup.Token).ConfigureAwait(false);
