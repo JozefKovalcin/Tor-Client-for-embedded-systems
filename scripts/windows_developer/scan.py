@@ -23,6 +23,8 @@ PROFILES = {"optimized-static": "static", "optimized-shared": "shared"}
 TOOLS = ("bash", "msys2-gcc", "msys2-gcc-target", "make", "ld", "ar", "ranlib", "strip", "pkg-config", "perl", "tar", "patch")
 EXTRA = ("windres", "objdump", "nm", "dlltool", "curl", "sha256sum", "pacman", "cygpath")
 LOCAL_PACKAGE_INSTALLS = frozenset(("make", "pkg-config", "patch"))
+# Leave room below MAX_PATH for the generated build ID and OpenSSL object paths.
+MAX_WORKSPACE_LENGTH = 72
 BOOTSTRAP_URL = "https://www.msys2.org/docs/installer/"
 DOTNET_URL = "https://dotnet.microsoft.com/download/dotnet/11.0"
 
@@ -37,7 +39,7 @@ def dependency_remedy(name):
         "git": "Install Git for Windows to report checkout provenance.",
         "autotools": "Optional for release archives. Use the MSYS2 autoconf package if needed.",
         "windows-source-patch": "Use a verified Manager package containing the matching locked source patch.",
-        "output-location": "Select a local build directory without spaces and with an ordinary, accessible parent.",
+        "output-location": "Select a short local build directory without spaces and with an accessible parent.",
         "workspace-disk": "Select a build directory on a volume with sufficient space for staging.",
         "dotnet-sdk": "Use the .NET 11.0.100 SDK only to build Manager itself.",
         "dotnet-runtime": "Use the self-contained Manager or the pinned .NET 11.0.0 runtime.",
@@ -215,6 +217,7 @@ def scan(profile, cache, output, probe=None):
     valid_output = (output.is_absolute() and not output.drive.startswith("\\") and not any(ch.isspace() for ch in str(output))
                     and ".." not in output.parts and not any(":" in part for part in output.parts[1:]))
     output_status = "INCOMPATIBLE"
+    output_reason = "Select a local workspace with an accessible, non-reparse parent and no whitespace"
     disk_path = None
     if valid_output:
         try:
@@ -223,6 +226,10 @@ def scan(profile, cache, output, probe=None):
             except FileNotFoundError:
                 disk_path = ordinary_path(output.parent, directory=True)
             output_status = "AVAILABLE"
+            output_reason = "Local workspace or its parent verified"
+            if len(str(output)) > MAX_WORKSPACE_LENGTH:
+                output_status = "INCOMPATIBLE"
+                output_reason = f"Choose a Windows build workspace of at most {MAX_WORKSPACE_LENGTH} characters."
         except (OSError, ValueError):
             output_status = "BLOCKED"
     resources = probe.resources(disk_path) if disk_path is not None else {
@@ -272,9 +279,8 @@ def scan(profile, cache, output, probe=None):
                 raise ValueError("The Windows patch differs from its reviewed hash")
         add("windows-source-patch", "Exact reviewed Windows patch", _file_observation(ROOT / "windows-native" / patch["file"], verify))
 
-    add("output-location", "Local build workspace path without whitespace", _record(output_status,
-        "Local workspace or its parent verified" if output_status == "AVAILABLE" else
-        "Select a local workspace with an accessible, non-reparse parent and no whitespace", path=output))
+    add("output-location", "Short local build workspace path without whitespace", _record(output_status,
+        output_reason, path=output))
     free = resources["diskFreeBytes"]
     free_threshold = 1
     for source in source_manifest()["sources"]:
