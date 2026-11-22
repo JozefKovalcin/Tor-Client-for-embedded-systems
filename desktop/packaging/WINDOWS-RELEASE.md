@@ -10,10 +10,13 @@ payload with its byte count and SHA-256.
 2. For peer communication, select **Real Online**, start Tor and wait for
    bootstrap. On **Peers**, create the local TLS identity and verify the
    other peer's full fingerprint over a trusted channel before pairing.
-   The host can create a saved onion address and share it with the contact.
+   Choose that contact under **Paired contact**. The host can create a saved
+   onion address and share it with the contact.
 3. In **Developer**, choose **Windows x64** for MSYS2 UCRT64 or **Linux x64**
-   for Ubuntu 24.04 in WSL2. Expand **Advanced** to set the source and
-   workspace paths. Scan the tools, approve compilation, then select
+   for Ubuntu 24.04 in WSL2. Use the name shown by `wsl -l -v` under
+   **Ubuntu WSL2 distribution**. If the distribution defaults to root,
+   enter the regular Linux account under **WSL user**. Expand **Advanced**
+   to set the source and workspace paths. Scan the tools, approve compilation, then select
    **Build and verify**. Embedded Yocto is planned.
 4. **Builds** lists portable archives in `builds/windows-x64/` and
    `builds/linux-x64/`. To import an archive for use, enter the producer's

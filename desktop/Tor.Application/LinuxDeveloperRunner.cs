@@ -50,9 +50,11 @@ public static class LinuxDeveloperRunner
             import platform
             host = platform.freedesktop_os_release()
             release = platform.release().lower()
-            if (os.geteuid() == 0 or "wsl2" not in release or
+            if ("wsl2" not in release or
                 (host.get("ID"), host.get("VERSION_ID"), platform.machine()) != ("ubuntu", "24.04", "x86_64")):
-                sys.exit("Use Ubuntu 24.04 x64 in WSL2 and select a regular Linux user.")
+                sys.exit("Select an Ubuntu 24.04 x64 distribution running in WSL2.")
+            if os.geteuid() == 0:
+                sys.exit("The selected distribution started as root. Enter an existing regular Linux username in WSL user.")
             """ + "\n" : "";
         foreach (var arg in new[] { "-IB", "-c", "import os, runpy, sys\n" + wslGate + "sys.path.insert(0, os.getcwd()); " +
             "runpy.run_module('scripts.native_linux.manager', run_name='__main__')", action,

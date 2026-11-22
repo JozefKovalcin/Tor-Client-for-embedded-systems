@@ -115,7 +115,7 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
     }
     public string Status => state switch
     {
-        PeerState.Ready => "Ready to host or connect.",
+        PeerState.Ready => "Tor is ready for peer communication.",
         PeerState.CredentialNeeded => "Create a local peer identity to pair this profile.",
         PeerState.CredentialFailed => "The private peer profile could not be verified. Its identity was preserved.",
         PeerState.DeliveryUnavailable => "The private message store is unavailable. Check local storage before reconnecting.",
@@ -146,11 +146,21 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
         get => approveHostingRotation;
         set { if (Set(ref approveHostingRotation, value)) RotateHostingCommand.Invalidate(); }
     }
-    public string HostingStatus => invalidHostingIdentity
-        ? "The protected hosting identity could not be read. Restore access to the saved identity before hosting."
-        : savedHostingAddress is null
-            ? "Create a saved address when Tor is online and a paired contact is selected."
-            : "The saved address can be hosted again after restarting Tor Manager.";
+    public string HostingStatus
+    {
+        get
+        {
+            if (invalidHostingIdentity) return "The saved hosting identity could not be read. Restore access before hosting.";
+            if (!CanEditPeer) return "A peer session is active or closing. Disconnect before starting another session.";
+            if (!available) return "Start Tor in Real Online and wait until it is ready to connect.";
+            if (identity is null) return "Create or recover your local peer identity above.";
+            if (profile is not null && Contacts.Count == 0) return "Pair a contact above using their verified certificate fingerprint.";
+            if (profile is not null && SelectedPeer is null) return "Choose a contact in Paired contact above.";
+            if (profile is not null && delivery is null) return "The selected contact's private message store could not be opened.";
+            return savedHostingAddress is null ? "Create a saved address to share with your paired contact." :
+                "Host the saved address to accept a connection from your paired contact.";
+        }
+    }
     public string LastMessage => lastMessage;
     public bool HasDurableDelivery => profile is not null;
     public IReadOnlyList<PeerMessageRow> DeliveryRows { get => deliveryRows; private set => Set(ref deliveryRows, value); }
@@ -300,7 +310,6 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
             ApproveHostingRotation = false;
         }
         Changed(nameof(SavedHostingAddress));
-        Changed(nameof(HostingStatus));
         Invalidate();
     }
 
@@ -703,6 +712,7 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
     {
         Changed(nameof(CanEditPeer));
         Changed(nameof(CanEditSelectedPeer));
+        Changed(nameof(HostingStatus));
         Changed(nameof(CanApproveHostingRotation));
         Changed(nameof(CanApproveIdentityRecovery));
         HostCommand.Invalidate(); ConnectCommand.Invalidate(); SendCommand.Invalidate(); DisconnectCommand.Invalidate();

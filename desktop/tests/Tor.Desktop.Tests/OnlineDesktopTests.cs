@@ -169,6 +169,12 @@ internal static class OnlineDesktopTests
         await using var model = new PeerViewModel(service, profile, hostingStore: hosting);
         model.ReadExistingProfile();
         check(model.CreateIdentityCommand.CanExecute(null) && !Directory.Exists(fresh), "profile discovery creates no identity or directory");
+        check(!model.CreateHostingCommand.CanExecute(null) && model.HostingStatus.Contains("Real Online", StringComparison.Ordinal),
+            "hosting explains why Tor must be ready");
+        model.SetAvailable(true);
+        check(!model.CreateHostingCommand.CanExecute(null) && model.HostingStatus.Contains("local peer identity", StringComparison.Ordinal),
+            "ready Tor still requires a local identity");
+        model.SetAvailable(false);
         model.CreateIdentityCommand.Execute(null);
         string original = model.Fingerprint;
         if (original.Length != 64)
@@ -280,8 +286,9 @@ internal static class OnlineDesktopTests
 
         using var hostTor = new HostingTransport(1);
         service.PeerTransport = hostTor;
+        model.OnionAddress = "";
         check(!model.HostCommand.CanExecute(null) && model.CreateHostingCommand.CanExecute(null),
-            "a fresh profile requires explicit saved identity creation");
+            "saved hosting can start without a remote onion address and requires explicit creation");
         model.CreateHostingCommand.Execute(null);
         await WaitUntilAsync(() => model.HostedAddress.Length != 0);
         var saved = model.HostedAddress;
@@ -304,8 +311,10 @@ internal static class OnlineDesktopTests
 
         await using var reopenedHost = new PeerViewModel(service, profile, hostingStore: new HostedOnionStore(fresh));
         reopenedHost.ReadExistingProfile();
-        reopenedHost.SelectedPeer = reopenedHost.Contacts.Single();
         reopenedHost.SetAvailable(true);
+        check(!reopenedHost.HostCommand.CanExecute(null) && reopenedHost.HostingStatus.Contains("Choose a contact", StringComparison.Ordinal),
+            "the saved address still requires an explicitly selected contact after reopening");
+        reopenedHost.SelectedPeer = reopenedHost.Contacts.Single();
         check(reopenedHost.SavedHostingAddress == saved && !reopenedHost.RotateHostingCommand.CanExecute(null),
             "Manager reopening sees the same saved address and requires separate rotation approval");
         reopenedHost.HostCommand.Execute(null);

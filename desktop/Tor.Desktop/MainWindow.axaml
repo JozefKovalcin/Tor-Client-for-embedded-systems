@@ -45,6 +45,11 @@
                     <TextBlock Text="Ubuntu WSL2 distribution" Classes="label" />
                     <TextBox Text="{Binding WslDistribution}" PlaceholderText="Ubuntu-24.04"
                              AutomationProperties.Name="Ubuntu WSL2 distribution" />
+                    <TextBlock Classes="label" Text="WSL user" />
+                    <TextBox Text="{Binding WslUser}" PlaceholderText="Uses the distribution's default user"
+                             AutomationProperties.Name="WSL user" />
+                    <TextBlock Classes="muted" Text="If the default user is root, enter an existing regular Linux username here."
+                               TextWrapping="Wrap" />
                   </StackPanel>
                   <TextBlock Text="{Binding ScanSummary}" FontWeight="SemiBold" />
                   <WrapPanel>
@@ -79,11 +84,6 @@
                 <StackPanel Spacing="12">
                   <StackPanel IsEnabled="{Binding Idle}" Spacing="6">
                     <StackPanel IsVisible="{Binding IsLinux}" Spacing="6">
-                      <StackPanel IsVisible="{Binding UsesWsl}" Spacing="6">
-                        <TextBlock Classes="label" Text="WSL user (optional)" />
-                        <TextBox Text="{Binding WslUser}" PlaceholderText="Uses the distribution default"
-                                 AutomationProperties.Name="WSL user" />
-                      </StackPanel>
                       <TextBlock Classes="label" Text="Verified source checkout" />
                       <TextBox Text="{Binding SourceCheckout}" AutomationProperties.Name="Verified source checkout" />
                     </StackPanel>
@@ -134,7 +134,7 @@
                 </ComboBox>
                 <Button Content="Run offline smoke" Command="{Binding SmokeCommand}" />
                 <Button Classes="primary" Content="Export verified runtime archive" Command="{Binding ExportCommand}" />
-                <TextBlock Text="Export is available after an offline smoke test passes. The ZIP is saved in the workspaceâ€™s exports folder."
+                <TextBlock Text="Export is available after an offline smoke test passes. Find the ZIP in the exports folder of the workspace."
                            TextWrapping="Wrap" Classes="muted" IsVisible="{Binding IsWindows}" />
                 <CheckBox Content="I approve this verified local build for future Tor sessions" IsChecked="{Binding ApproveRuntime}"
                           IsEnabled="{Binding Idle}" IsVisible="{Binding IsWindows}" />
@@ -305,7 +305,7 @@
                 <SelectableTextBlock Text="{Binding SelectedPeer.Fingerprint}" TextWrapping="Wrap"
                                      AutomationProperties.Name="Selected contact fingerprint" />
                 <TextBox Text="{Binding OnionAddress, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectedPeer}" MaxLength="62"
-                         PlaceholderText="Selected contactâ€™s v3 onion address" AutomationProperties.Name="Selected contact onion address" />
+                         PlaceholderText="V3 onion address of the selected contact" AutomationProperties.Name="Selected contact onion address" />
                 <WrapPanel>
                   <Button Content="Save contact address" Command="{Binding SaveEndpointCommand}" Margin="0,0,8,4" />
                   <Button Content="Revoke selected contact" Command="{Binding RevokePeerCommand}" Margin="0,0,8,4" />
@@ -322,7 +322,7 @@
                               Content="I compared this fingerprint over a trusted channel" />
                     <Button Classes="primary" Content="Pair contact" Command="{Binding SavePeerCommand}" />
                     <Button Content="Revoke old pin and pair replacement" Command="{Binding RotatePeerCommand}" />
-                    <TextBlock Text="Replacing the selected contactâ€™s certificate starts a fresh conversation. Queued messages stay with the old certificate."
+                    <TextBlock Text="Replacing the contact certificate starts a fresh conversation. Queued messages stay with the old certificate."
                                Classes="muted" TextWrapping="Wrap" />
                   </StackPanel>
                 </Expander>
