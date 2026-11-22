@@ -80,14 +80,19 @@ internal static class Program
         }
         if (args is ["--owned-child", var childPackage, var childState, var marker])
         {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-            await using var child = OfflineTorService.CreateWindows(childPackage, childState);
+            await using var child = NativeService(childPackage, childState);
             await child.StartAsync();
             await Until(child, s => s.ControlStatus == TorControlStatus.Authenticated && s.ProcessId is not null);
             var pending = marker + ".pending";
             await File.WriteAllTextAsync(pending, child.Snapshot.ProcessId!.Value.ToString(CultureInfo.InvariantCulture));
             File.Move(pending, marker);
             await Task.Delay(Timeout.InfiniteTimeSpan);
+            return;
+        }
+        if (args is ["--native-crash", var crashPackage, var crashRoot])
+        {
+            Directory.CreateDirectory(crashRoot);
+            await Group("native-service-owner-death-and-recovery", () => NativeCrash(crashPackage, Fresh(crashRoot)));
             return;
         }
         if (args is ["--windows-smoke", var runtime, var nativeRoot])
@@ -165,9 +170,7 @@ internal static class Program
         Assert(new PortableBuilds(moved, foreign).List().All(item => !item.CanRun),
             "A copied receipt from a different machine cannot authorize launch");
         var state = Path.Combine(root, "state");
-        await using var tor = OperatingSystem.IsWindows() ? OfflineTorService.CreateWindows(bundled, state) :
-            OperatingSystem.IsLinux() ? OfflineTorService.CreateLinux(bundled, state) :
-            throw new PlatformNotSupportedException();
+        await using var tor = NativeService(bundled, state);
         await tor.SelectRuntimeAsync(catalogue, ready);
         await tor.StartAsync();
         await Until(tor, item => item.SessionStatus == TorSessionStatus.RunningOffline && item.ControlStatus == TorControlStatus.Authenticated);
@@ -621,7 +624,6 @@ internal static class Program
             "Service did not expose the verified Tor process's observed raw exit");
     }
 
-    [SupportedOSPlatform("windows")]
     private static async Task NativeCrash(string package, string root)
     {
         var marker = Path.Combine(root, "owned-pid.txt");
@@ -651,7 +653,7 @@ internal static class Program
             owner.Kill(entireProcessTree: false);
             await owner.WaitForExitAsync().WaitAsync(Limit);
             await owned.WaitForExitAsync().WaitAsync(Limit);
-            await using var reopened = OfflineTorService.CreateWindows(package, state);
+            await using var reopened = NativeService(package, state);
             await reopened.RefreshAsync();
             await Until(reopened, s => s.SessionStatus == TorSessionStatus.Interrupted);
             Assert(reopened.Snapshot is { ProcessId: null, CurrentTask.State: "interrupted", CurrentTask.ReasonCode: "app-crash" },
@@ -668,6 +670,11 @@ internal static class Program
             await Task.WhenAll(stdout, stderr).WaitAsync(Limit);
         }
     }
+
+    private static OfflineTorService NativeService(string package, string state) => OperatingSystem.IsWindows()
+        ? OfflineTorService.CreateWindows(package, state)
+        : OperatingSystem.IsLinux() ? OfflineTorService.CreateLinux(package, state)
+        : throw new PlatformNotSupportedException();
 
     [SupportedOSPlatform("windows")]
     private static async Task<Process> AuthenticatedProcess(IOfflineTorService service)
