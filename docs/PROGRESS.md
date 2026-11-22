@@ -1,3 +1,18 @@
+## Výber WSL účtu a dostupnosť hostovania — 22. 11. 2026
+
+Zdroj `0876608` presúva účet WSL pod názov distribúcie, zobrazuje
+konkrétnu chybu pri predvolenom účte root a opravuje poškodený text v Peers.
+Panel hostovania vysvetľuje aktuálnu podmienku vrátane výberu kontaktu.
+Skutočný sken z nového Windows balíka zamietol root s odkazom na pole
+**WSL user** a prešiel pod `torbuild` v `Ubuntu-24.04`. Prešlo 78
+desktopových a 29 peer asercií vrátane hostovania bez onion adresy
+spárovaného kontaktu. Aktualizované balíky sa spustili na Windowse aj
+v Xvfb v Ubuntu. Verejná sieť sa pri tejto úprave GUI znova netestovala.
+
+Balíky sú v ignorovanom `build/manager-ux-fix/` v pracovnom strome.
+Windows SHA-256 je `382dfbfd96e5e6e8734ce8a4515f0645653bad3e9ab8810856fe3dfaadae9880`.
+Linux SHA-256 je `6529b22cedd7611ffddb10f367f102b9513757d304c52ebb8de1aa6d3f1d41aa`.
+
 ## Výber cieľa a prenosné buildy Tor Managera — 22. 11. 2026
 
 Vetva `codex/manager-build-targets` pridáva výber medzi Windows x64,
