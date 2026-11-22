@@ -10,6 +10,8 @@ namespace TorManager.Desktop.Presentation;
 internal sealed record DeveloperDependency(string Name, string Status, string Requirement, string Observation,
     string Path, string Method);
 internal sealed record DeveloperDependencyGroup(string Title, IReadOnlyList<DeveloperDependency> Rows);
+internal enum BuildTarget { WindowsX64, LinuxX64, EmbeddedYocto }
+internal sealed record BuildTargetOption(BuildTarget Target, string Name);
 internal sealed record DeveloperBuild(string Id, string State, string Version, string Profile, string Smoke, JsonElement Details)
 {
     public string Display => $"{Id} · {State} · {Version} · {Profile} · offline smoke {Smoke}";
@@ -24,6 +26,9 @@ internal sealed class DeveloperViewModel : ObservableModel
         "TorNativeBuild", "downloads");
     private string _profile = "optimized-static";
     private string _sourceCheckout = "";
+    private string _wslDistribution = "";
+    private string _linuxWorkspace, _linuxSources;
+    private BuildTargetOption? _target;
     private string _linuxRun = "";
     private string _status = "Preflight has not run.", _report = "", _planDetails = "", _log = "";
     private string _activityPhase = "";
@@ -40,15 +45,71 @@ internal sealed class DeveloperViewModel : ObservableModel
     private readonly IUiDispatcher _dispatcher;
     private readonly string? _bundledRuntime;
     private readonly Func<bool>? _windowsPythonAvailable;
+    private readonly PortableBuilds? _catalogue;
+    public event Action? BuildPublished;
     private bool _approveRuntime;
     private bool _installCommitted;
 
-    public IReadOnlyList<string> Profiles { get; }
-    public bool IsLinux => OperatingSystem.IsLinux();
-    public bool IsWindows => OperatingSystem.IsWindows();
+    public IReadOnlyList<BuildTargetOption> Targets { get; } =
+    [
+        new(BuildTarget.WindowsX64, "Windows x64"),
+        new(BuildTarget.LinuxX64, "Linux x64"),
+        new(BuildTarget.EmbeddedYocto, "Embedded · Yocto (planned)")
+    ];
+    public BuildTargetOption? Target
+    {
+        get => _target;
+        set
+        {
+            if (!Idle || !Set(ref _target, value)) return;
+            _profile = Profiles[0];
+            foreach (var property in new[] { nameof(Profiles), nameof(Profile), nameof(IsWindows), nameof(IsLinux),
+                nameof(UsesWsl), nameof(Workspace), nameof(Sources), nameof(TargetNotice) }) Changed(property);
+            InputsChanged();
+        }
+    }
+    public IReadOnlyList<string> Profiles => IsLinux ? ["native-linux"] : ["optimized-static", "optimized-shared"];
+    public bool IsLinux => Target?.Target == BuildTarget.LinuxX64;
+    public bool IsWindows => OperatingSystem.IsWindows() && Target?.Target == BuildTarget.WindowsX64;
+    public bool UsesWsl => OperatingSystem.IsWindows() && IsLinux;
+    public string WslDistribution
+    {
+        get => _wslDistribution;
+        set { if (Idle && Set(ref _wslDistribution, value)) { Changed(nameof(TargetNotice)); InputsChanged(); } }
+    }
+    private string _wslUser;
+    public string WslUser
+    {
+        get => _wslUser;
+        set { if (Idle && Set(ref _wslUser, value)) InputsChanged(); }
+    }
+    public string TargetNotice => Target?.Target switch
+    {
+        null => "Choose the operating system for this build.",
+        BuildTarget.EmbeddedYocto => "Embedded · Yocto is planned.",
+        BuildTarget.WindowsX64 when !IsWindows => "This target requires running Tor Manager directly on Windows.",
+        BuildTarget.WindowsX64 => "Builds with MSYS2 UCRT64 on this computer.",
+        _ when UsesWsl && string.IsNullOrWhiteSpace(WslDistribution) => "Enter an installed Ubuntu 24.04 WSL2 distribution to scan this target.",
+        _ when UsesWsl => "Builds in the selected Ubuntu WSL2 distribution.",
+        _ => "Builds natively on Ubuntu 24.04 x64."
+    };
+    private bool CanScanTarget => IsWindows || IsLinux && (!UsesWsl || !string.IsNullOrWhiteSpace(WslDistribution));
+    public UiSettings Remember(UiSettings settings) => settings with
+    {
+        PreferredBuildTarget = Target?.Target, WslDistribution = WslDistribution, WslUser = WslUser,
+        LinuxCheckout = SourceCheckout, LinuxWorkspace = _linuxWorkspace, LinuxSources = _linuxSources
+    };
     public string SourceCheckout { get => _sourceCheckout; set { if (Set(ref _sourceCheckout, value)) InputsChanged(); } }
-    public string Workspace { get => _workspace; set { if (Set(ref _workspace, value)) InputsChanged(); } }
-    public string Sources { get => _sources; set { if (Set(ref _sources, value)) InputsChanged(); } }
+    public string Workspace
+    {
+        get => IsLinux ? _linuxWorkspace : _workspace;
+        set { if (Set(ref (IsLinux ? ref _linuxWorkspace : ref _workspace), value)) InputsChanged(); }
+    }
+    public string Sources
+    {
+        get => IsLinux ? _linuxSources : _sources;
+        set { if (Set(ref (IsLinux ? ref _linuxSources : ref _sources), value)) InputsChanged(); }
+    }
     public string Profile { get => _profile; set { if (Profiles.Contains(value) && Set(ref _profile, value)) InputsChanged(); } }
     public bool Idle => !_closed && _active is null && _cancellation is null;
     public string Status { get => _status; private set => Set(ref _status, value); }
@@ -56,7 +117,15 @@ internal sealed class DeveloperViewModel : ObservableModel
     public string Report { get => _report; private set => Set(ref _report, value); }
     public string PlanDetails { get => _planDetails; private set => Set(ref _planDetails, value); }
     public string Log { get => _log; private set => Set(ref _log, value); }
-    public IReadOnlyList<DeveloperDependencyGroup> DependencyGroups { get => _dependencyGroups; private set => Set(ref _dependencyGroups, value); }
+    public IReadOnlyList<DeveloperDependencyGroup> DependencyGroups
+    {
+        get => _dependencyGroups;
+        private set { if (Set(ref _dependencyGroups, value)) { Changed(nameof(Blockers)); Changed(nameof(ScanSummary)); } }
+    }
+    public IReadOnlyList<DeveloperDependency> Blockers => DependencyGroups.SelectMany(group => group.Rows)
+        .Where(row => row.Requirement.EndsWith(" · required", StringComparison.Ordinal) && row.Status != "AVAILABLE").ToArray();
+    public string ScanSummary => _ready ? "Ready to build" : Blockers.Count != 0
+        ? $"{Blockers.Count} required checks need attention" : "Target readiness has not been confirmed.";
     public IReadOnlyList<DeveloperBuild> Builds { get => _builds; private set => Set(ref _builds, value); }
     public DeveloperBuild? Selected { get => _selected; set { if (Set(ref _selected, value)) RefreshSelection(); } }
     public DeveloperBuild? CompareWith { get => _compareWith; set { if (Set(ref _compareWith, value)) RefreshSelection(); } }
@@ -82,24 +151,33 @@ internal sealed class DeveloperViewModel : ObservableModel
     public AsyncCommand ExportCommand { get; }
     public AsyncCommand RollbackCommand { get; }
 
-    public DeveloperViewModel(IUiDispatcher dispatcher, string? bundledRuntime, Func<bool>? windowsPythonAvailable = null)
+    public DeveloperViewModel(IUiDispatcher dispatcher, string? bundledRuntime, Func<bool>? windowsPythonAvailable = null,
+        UiSettings? settings = null, PortableBuilds? catalogue = null)
     {
         _dispatcher = dispatcher;
         _bundledRuntime = bundledRuntime;
         _windowsPythonAvailable = windowsPythonAvailable;
-        Profiles = IsLinux ? ["native-linux"] : ["optimized-static", "optimized-shared"];
-        if (IsLinux)
+        _catalogue = catalogue;
+        var initial = settings is null ? (OperatingSystem.IsLinux() ? BuildTarget.LinuxX64 : BuildTarget.WindowsX64)
+            : settings.PreferredBuildTarget;
+        _target = Targets.FirstOrDefault(option => option.Target == initial);
+        _profile = Profiles[0];
+        _wslDistribution = settings?.WslDistribution ?? "";
+        _wslUser = settings?.WslUser ?? "";
+        _linuxWorkspace = settings?.LinuxWorkspace ?? "";
+        _linuxSources = settings?.LinuxSources ?? "";
+        _sourceCheckout = settings?.LinuxCheckout ?? "";
+        if (OperatingSystem.IsLinux())
         {
-            _profile = Profiles[0];
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            _workspace = Path.Combine(home, "tor-manager-builds");
-            _sources = Path.Combine(home, "tor-sources");
+            if (_linuxWorkspace.Length == 0) _linuxWorkspace = Path.Combine(home, "tor-manager-builds");
+            if (_linuxSources.Length == 0) _linuxSources = Path.Combine(home, "tor-sources");
         }
-        ScanCommand = RunCommand(WindowsDeveloperAction.Scan);
-        PlanCommand = RunCommand(WindowsDeveloperAction.PlanInstall);
-        InstallCommand = RunCommand(WindowsDeveloperAction.Install, () => InstallConfirmed && _installApproval is not null);
-        BuildCommand = RunCommand(WindowsDeveloperAction.Build, () => _ready && (!IsLinux || Confirmed));
-        ListCommand = RunCommand(WindowsDeveloperAction.List);
+        ScanCommand = RunCommand(WindowsDeveloperAction.Scan, () => CanScanTarget);
+        PlanCommand = RunCommand(WindowsDeveloperAction.PlanInstall, () => CanScanTarget && !UsesWsl);
+        InstallCommand = RunCommand(WindowsDeveloperAction.Install, () => CanScanTarget && !UsesWsl && InstallConfirmed && _installApproval is not null);
+        BuildCommand = RunCommand(WindowsDeveloperAction.Build, () => CanScanTarget && _ready && Confirmed);
+        ListCommand = RunCommand(WindowsDeveloperAction.List, () => CanScanTarget);
         SmokeCommand = RunCommand(WindowsDeveloperAction.Smoke, () => Selected?.State == "BUILT");
         ExportCommand = RunCommand(WindowsDeveloperAction.Export, () => Selected is { State: "BUILT", Smoke: "PASS" });
         ActivateCommand = new(() => TrackAsync(WindowsDeveloperAction.Candidate), () => Status = "Activation failed.",
@@ -134,16 +212,20 @@ internal sealed class DeveloperViewModel : ObservableModel
         Invalidate();
         try
         {
-            _active = OperatingSystem.IsWindows() ? RunWindowsAsync(action, cancellation.Token)
+            _active = IsWindows && OperatingSystem.IsWindows() ? RunWindowsAsync(action, cancellation.Token)
                 : RunLinuxAsync(action, cancellation.Token);
             await _active;
         }
         catch (OperationCanceledException) { Status = "Cancelled. Completed system transactions and saved evidence are retained."; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or JsonException
-            or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException
+            or JsonException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { Status = "BLOCKED · " + error.Message; }
         finally { _active = null; _cancellation = null; _installCommitted = false; ActivityPhase = ""; Invalidate(); }
     }
+
+    private Task<JsonElement> RunLinuxWorkerAsync(string action, string run, string approval, CancellationToken token) =>
+        LinuxDeveloperRunner.RunAsync(action, SourceCheckout, Workspace, Sources, run, approval, AppendLog, token,
+            UsesWsl ? WslDistribution.Trim() : null, UsesWsl ? WslUser.Trim() : null);
 
     private async Task RunLinuxAsync(WindowsDeveloperAction action, CancellationToken token)
     {
@@ -158,7 +240,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         if (action == WindowsDeveloperAction.PlanInstall)
         {
             ResetInstallApproval();
-            ReadInstallPlan(await LinuxDeveloperRunner.RunAsync("plan-install", SourceCheckout, Workspace, Sources, "", "", AppendLog, token));
+            ReadInstallPlan(await RunLinuxWorkerAsync("plan-install", "", "", token));
             return;
         }
         if (action == WindowsDeveloperAction.Install)
@@ -170,7 +252,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         }
         if (action == WindowsDeveloperAction.Export)
         {
-            var result = await LinuxDeveloperRunner.RunAsync("export", SourceCheckout, Workspace, Sources, Selected!.Id, "", AppendLog, token);
+            var result = await RunLinuxWorkerAsync("export", Selected!.Id, "", token);
             Status = "Verified Linux runtime exported.";
             Report = Format(result);
             return;
@@ -184,15 +266,33 @@ internal sealed class DeveloperViewModel : ObservableModel
             _approval = null;
             Confirmed = false;
             buildId = _linuxRun;
-            var result = await LinuxDeveloperRunner.RunAsync("build", SourceCheckout, Workspace, Sources, buildId, approval, AppendLog, token);
+            var result = await RunLinuxWorkerAsync("build", buildId, approval, token);
             headline = $"Build {Text(result, "status")} · {Text(result, "path")}";
+            if (_catalogue is not null && Text(result, "status") == "PASS")
+            {
+                ActivityPhase = "Running offline verification";
+                var smoke = await RunLinuxWorkerAsync("smoke", buildId, "", token);
+                if (Text(smoke, "status") != "PASS") throw new IOException("Offline verification did not pass.");
+                var export = await RunLinuxWorkerAsync("export", buildId, "", token);
+                string path = Text(export, "path");
+                if (UsesWsl)
+                {
+                    if (!path.StartsWith('/') || path.Split('/').Any(part => part is "." or "..") || path.Contains('\\') ||
+                        WslDistribution.IndexOfAny(['/', '\\', ':']) >= 0)
+                        throw new InvalidDataException("Unsafe WSL export path.");
+                    path = @"\\wsl.localhost\" + WslDistribution.Trim() + path.Replace('/', '\\');
+                }
+                var version = System.Text.RegularExpressions.Regex.Match(Text(smoke, "version"),
+                    @"Tor version ([0-9]+(?:\.[0-9]+){2,3})").Groups[1].Value;
+                headline = await PublishAsync(path, Text(export, "sha256"), version, "native-linux", token);
+            }
         }
         if (action == WindowsDeveloperAction.Smoke)
         {
-            var result = await LinuxDeveloperRunner.RunAsync("smoke", SourceCheckout, Workspace, Sources, Selected!.Id, "", AppendLog, token);
+            var result = await RunLinuxWorkerAsync("smoke", Selected!.Id, "", token);
             headline = $"Offline start and stop {Text(result, "status")} · {Text(result, "version")}";
         }
-        var list = await LinuxDeveloperRunner.RunAsync("list", SourceCheckout, Workspace, Sources, "", "", AppendLog, token);
+        var list = await RunLinuxWorkerAsync("list", "", "", token);
         ReadBuilds(list, buildId);
         if (headline is not null) Status = headline;
     }
@@ -205,7 +305,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         DependencyGroups = [];
         Report = "";
         _linuxRun = "run-" + Guid.NewGuid().ToString("N");
-        var result = await LinuxDeveloperRunner.RunAsync("scan", SourceCheckout, Workspace, Sources, _linuxRun, "", AppendLog, token);
+        var result = await RunLinuxWorkerAsync("scan", _linuxRun, "", token);
         ReadDependencies(result.GetProperty("preflight").GetProperty("checks"), windows: false, result.GetProperty("remedies"));
         _ready = result.GetProperty("readyForExecution").GetBoolean();
         _approval = _ready ? result.GetProperty("executionInputSha256").GetString() : null;
@@ -217,7 +317,7 @@ internal sealed class DeveloperViewModel : ObservableModel
     {
         _ready = false;
         Confirmed = false;
-        var result = await LinuxDeveloperRunner.RunAsync("install", SourceCheckout, Workspace, Sources, "", approval, AppendLog, token);
+        var result = await RunLinuxWorkerAsync("install", "", approval, token);
         var outcome = $"Install · {Text(result, "status")} · {Text(result, "reason")}";
         if (result.GetProperty("exitCode") is { ValueKind: JsonValueKind.Number } exit && exit.TryGetInt32(out var code))
             outcome += $" · exit {code}";
@@ -248,6 +348,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         if (action is WindowsDeveloperAction.Scan or WindowsDeveloperAction.PlanInstall or WindowsDeveloperAction.Install)
             ResetInstallApproval();
         if (action == WindowsDeveloperAction.Scan) _ready = false;
+        if (action == WindowsDeveloperAction.Build) { _ready = false; Confirmed = false; }
         if (action == WindowsDeveloperAction.Export)
         {
             PrivateStorage.RequireOwnerOnly(Workspace);
@@ -305,6 +406,17 @@ internal sealed class DeveloperViewModel : ObservableModel
             var headline = listener.CommittedInstallExitCode is uint committed
                 ? $"Approved installer exited · code {committed}"
                 : $"{action} · {outcome.State.ToUpperInvariant()} · exit {outcome.RawExitCode?.ToString() ?? "unavailable"}";
+            if (action == WindowsDeveloperAction.Build && outcome.State == "succeeded" && _catalogue is not null)
+            {
+                var id = listener.BuiltId ?? throw new IOException("The build worker did not report its build ID.");
+                ActivityPhase = "Running offline verification";
+                var smoke = await WindowsDeveloperRunner.RunAsync(spec with { Action = WindowsDeveloperAction.Smoke, BuildId = id }, AppendLog, token);
+                if (smoke.ExitCode != 0) throw new IOException("Offline verification did not pass. See technical details.");
+                var exported = await WindowsDeveloperRunner.RunAsync(spec with { Action = WindowsDeveloperAction.Export, BuildId = id }, null, token);
+                if (exported.ExitCode != 0) throw new IOException("Runtime export failed. " + exported.Errors);
+                using var json = JsonDocument.Parse(exported.Output);
+                headline = await PublishAsync(Text(json.RootElement, "path"), Text(json.RootElement, "sha256"), null, Profile, token);
+            }
             bool installing = action == WindowsDeveloperAction.Install;
             using var refresh = token.IsCancellationRequested
                 ? new CancellationTokenSource()
@@ -323,6 +435,14 @@ internal sealed class DeveloperViewModel : ObservableModel
             return;
         }
         await ReadAsync(spec, token);
+    }
+
+    private async Task<string> PublishAsync(string path, string sha, string? version, string profile, CancellationToken token)
+    {
+        ActivityPhase = "Publishing the verified runtime";
+        var entry = await Task.Run(() => _catalogue!.PublishAsync(path, sha, version, profile, token), token);
+        BuildPublished?.Invoke();
+        return $"Verified Tor {entry.Version} · {entry.Status}";
     }
 
     private async Task ObserveAsync(TaskOrchestrator core, string taskId, CancellationToken token)
@@ -349,7 +469,7 @@ internal sealed class DeveloperViewModel : ObservableModel
             Report = "";
             if (!(_windowsPythonAvailable?.Invoke() ?? WindowsDeveloperRunner.HasPython))
             {
-                SetDependencyGroups([new("host-python", "MISSING", "Windows x64 Python 3.12 or later for Developer",
+                SetDependencyGroups([new("host-python", "MISSING", "Windows x64 Python 3.12 or later for Developer · required",
                     "No Python executable was found in the supported locations.", "",
                     @"Install Python x64 into C:\Program Files\Python314 from https://www.python.org/downloads/windows/, then scan again.")]);
                 Status = "Preflight BLOCKED · Windows Python is missing.";
@@ -508,6 +628,7 @@ internal sealed class DeveloperViewModel : ObservableModel
     private void Invalidate()
     {
         Changed(nameof(Idle));
+        Changed(nameof(ScanSummary));
         foreach (var command in _commands) command.Invalidate();
         CancelCommand.Invalidate();
     }

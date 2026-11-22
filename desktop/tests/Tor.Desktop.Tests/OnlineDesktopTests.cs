@@ -111,6 +111,14 @@ internal static class OnlineDesktopTests
             !model.CheckConnectivityCommand.CanExecute(null), "confirmed stop permits returning to offline without starting a process");
         shell.ShowRealOnline();
         shell.ShowDeveloperCommand.Execute(null);
+        if (OperatingSystem.IsLinux() && shell.Developer is { } build)
+        {
+            check(build.Target is null && !build.ScanCommand.CanExecute(null), "a new user explicitly chooses the build target");
+            build.Target = build.Targets.Single(option => option.Target == BuildTarget.WindowsX64);
+            check(!build.ScanCommand.CanExecute(null) && build.TargetNotice.Contains("directly on Windows", StringComparison.Ordinal),
+                "the Windows build on Linux explains its blocked target");
+            build.Target = build.Targets.Single(option => option.Target == BuildTarget.LinuxX64);
+        }
         shell.SaveSettingsCommand.Execute(null);
         var reopenedService = new FakeService();
         await using (var reopened = new ShellViewModel(demo, new ImmediateDispatcher(), settings, reopenedService,

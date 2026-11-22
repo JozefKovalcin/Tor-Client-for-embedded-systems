@@ -30,85 +30,96 @@
                 </StackPanel>
               </StackPanel>
             </Border>
-            <Border Classes="card" DataContext="{Binding $parent[Window].DataContext.Developer}">
-              <StackPanel Spacing="10">
-                <StackPanel IsEnabled="{Binding Idle}" Spacing="6">
-                  <StackPanel IsVisible="{Binding IsLinux}" Spacing="6">
-                    <TextBlock Classes="label" Text="Verified source checkout" />
-                    <TextBox Text="{Binding SourceCheckout}" AutomationProperties.Name="Verified source checkout" />
+            <StackPanel IsVisible="{Binding !ShowDeveloperArtifacts}"
+                        DataContext="{Binding $parent[Window].DataContext.Developer}" Spacing="12">
+              <Border Classes="card">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="Build target" Classes="label" />
+                  <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding Target, Mode=TwoWay}"
+                            PlaceholderText="Select a target" IsEnabled="{Binding Idle}"
+                            AutomationProperties.Name="Build target">
+                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <TextBlock Text="{Binding TargetNotice}" Classes="muted" TextWrapping="Wrap" />
+                  <StackPanel IsVisible="{Binding UsesWsl}" IsEnabled="{Binding Idle}" Spacing="4">
+                    <TextBlock Text="Ubuntu WSL2 distribution" Classes="label" />
+                    <TextBox Text="{Binding WslDistribution}" PlaceholderText="Ubuntu-24.04"
+                             AutomationProperties.Name="Ubuntu WSL2 distribution" />
                   </StackPanel>
-                  <TextBlock Classes="label" Text="Verified archive directory" />
-                  <TextBox Text="{Binding Sources}" AutomationProperties.Name="Verified archive directory" />
-                  <TextBlock Classes="label" Text="Private build workspace" />
-                  <TextBox Text="{Binding Workspace}" AutomationProperties.Name="Private build workspace" />
-                  <TextBlock Classes="label" Text="Build profile" />
-                  <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile}" AutomationProperties.Name="Build profile" />
+                  <TextBlock Text="{Binding ScanSummary}" FontWeight="SemiBold" />
+                  <WrapPanel>
+                    <Button Content="Scan tools" Command="{Binding ScanCommand}" Margin="0,0,8,4" />
+                    <Button Classes="primary" Content="Build and verify" Command="{Binding BuildCommand}" Margin="0,0,0,4" />
+                  </WrapPanel>
+                  <CheckBox Content="I approve compiling the verified inputs" IsChecked="{Binding Confirmed}" IsEnabled="{Binding Idle}" />
+                  <ItemsControl ItemsSource="{Binding Blockers}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Margin="0,4,0,4" Spacing="2">
+                          <TextBlock Text="{Binding Name}" Classes="attention" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Method}" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Observation}" Classes="muted" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                 </StackPanel>
-              </StackPanel>
-            </Border>
-            <StackPanel IsVisible="{Binding ShowDeveloperDependencies}">
-              <StackPanel DataContext="{Binding $parent[Window].DataContext.Developer}" Spacing="8">
-                <Border Classes="card">
-                  <StackPanel Spacing="4">
-                    <TextBlock Text="Run Only runtime" FontWeight="SemiBold" />
-                    <TextBlock Text="Requires a verified Tor executable and its runtime libraries." TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding $parent[Window].DataContext.Offline.PackageText, FallbackValue='Local Tor runtime unavailable'}"
-                               TextWrapping="Wrap" Classes="muted" />
-                  </StackPanel>
-                </Border>
-                <WrapPanel>
-                  <Button Classes="primary" Command="{Binding ScanCommand}" Margin="0,0,8,0" AutomationProperties.Name="Scan PC">
-                    <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconScan}" /><TextBlock Text="Scan PC" /></StackPanel>
-                  </Button>
+              </Border>
+              <TextBlock IsVisible="{Binding UsesWsl}" Text="Install missing Ubuntu packages inside the selected WSL distribution, then rescan."
+                         Classes="muted" TextWrapping="Wrap" />
+              <Expander Header="Dependency installation" IsVisible="{Binding !UsesWsl}">
+                <StackPanel Spacing="8">
                   <Button Content="Prepare installation plan" Command="{Binding PlanCommand}" />
-                </WrapPanel>
-                <SelectableTextBlock Text="{Binding PlanDetails}" FontFamily="Consolas, monospace" TextWrapping="Wrap" />
-                <CheckBox Content="I approve this exact installation plan" IsChecked="{Binding InstallConfirmed}" IsEnabled="{Binding Idle}" />
-                <Button Command="{Binding InstallCommand}" AutomationProperties.Name="Install approved packages" HorizontalAlignment="Left">
-                  <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconInstall}" /><TextBlock Text="Install approved packages" /></StackPanel>
-                </Button>
-                <ItemsControl ItemsSource="{Binding DependencyGroups}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <StackPanel Spacing="4">
-                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                        <ItemsControl ItemsSource="{Binding Rows}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                              <Border Classes="card">
-                                <StackPanel Spacing="4">
-                                  <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                    <TextBlock Grid.Column="1" Classes="live" Text="{Binding Status}" />
-                                  </Grid>
-                                  <TextBlock Text="{Binding Requirement}" TextWrapping="Wrap" />
-                                  <TextBlock Text="{Binding Observation}" TextWrapping="Wrap" />
-                                  <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Classes="muted" />
-                                  <SelectableTextBlock Text="{Binding Method}" TextWrapping="Wrap" Classes="muted" />
-                                </StackPanel>
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                  <SelectableTextBlock Text="{Binding PlanDetails}" FontFamily="Consolas, monospace" TextWrapping="Wrap" />
+                  <CheckBox Content="I approve this exact installation plan" IsChecked="{Binding InstallConfirmed}" IsEnabled="{Binding Idle}" />
+                  <Button Content="Install approved packages" Command="{Binding InstallCommand}" />
+                </StackPanel>
+              </Expander>
+              <Expander Header="Advanced">
+                <StackPanel Spacing="12">
+                  <StackPanel IsEnabled="{Binding Idle}" Spacing="6">
+                    <StackPanel IsVisible="{Binding IsLinux}" Spacing="6">
+                      <StackPanel IsVisible="{Binding UsesWsl}" Spacing="6">
+                        <TextBlock Classes="label" Text="WSL user (optional)" />
+                        <TextBox Text="{Binding WslUser}" PlaceholderText="Uses the distribution default"
+                                 AutomationProperties.Name="WSL user" />
                       </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
+                      <TextBlock Classes="label" Text="Verified source checkout" />
+                      <TextBox Text="{Binding SourceCheckout}" AutomationProperties.Name="Verified source checkout" />
+                    </StackPanel>
+                    <TextBlock Classes="label" Text="Verified archive directory" />
+                    <TextBox Text="{Binding Sources}" AutomationProperties.Name="Verified archive directory" />
+                    <TextBlock Classes="label" Text="Private build workspace" />
+                    <TextBox Text="{Binding Workspace}" AutomationProperties.Name="Private build workspace" />
+                    <TextBlock Classes="label" Text="Build profile" />
+                    <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile}" AutomationProperties.Name="Build profile" />
+                    <Button Content="Save preferences" Command="{Binding $parent[Window].DataContext.SaveSettingsCommand}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding DependencyGroups}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                          <ItemsControl ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <StackPanel Margin="0,4,0,4">
+                                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                  <TextBlock Text="{Binding Status}" Classes="muted" />
+                                  <TextBlock Text="{Binding Observation}" TextWrapping="Wrap" />
+                                  <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" Classes="muted" />
+                                </StackPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Expander>
             </StackPanel>
-            <StackPanel IsVisible="{Binding ShowDeveloperBuild}">
-              <StackPanel DataContext="{Binding $parent[Window].DataContext.Developer}" Spacing="6">
-                <CheckBox Content="I approve compilation from the verified inputs" IsChecked="{Binding Confirmed}"
-                          IsEnabled="{Binding Idle}" IsVisible="{Binding IsLinux}" />
-                <WrapPanel>
-                  <Button Content="Run preflight" Command="{Binding ScanCommand}" Margin="0,0,8,0" />
-                  <Button Classes="primary" Command="{Binding BuildCommand}" AutomationProperties.Name="Compile verified sources">
-                    <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconBuild}" /><TextBlock Text="Compile verified sources" /></StackPanel>
-                  </Button>
-                </WrapPanel>
-              </StackPanel>
-            </StackPanel>
-            <StackPanel IsVisible="{Binding ShowDeveloperArtifacts}">
+            <Expander Header="Build records (advanced)" IsVisible="{Binding ShowDeveloperArtifacts}">
               <StackPanel DataContext="{Binding $parent[Window].DataContext.Developer}" Spacing="8">
                 <Button Content="Refresh builds" Command="{Binding ListCommand}" />
                 <TextBlock Classes="label" Text="Build" />
@@ -123,7 +134,7 @@
                 </ComboBox>
                 <Button Content="Run offline smoke" Command="{Binding SmokeCommand}" />
                 <Button Classes="primary" Content="Export verified runtime archive" Command="{Binding ExportCommand}" />
-                <TextBlock Text="Export is available after an offline smoke test passes. The ZIP is saved in the workspace’s exports folder."
+                <TextBlock Text="Export is available after an offline smoke test passes. The ZIP is saved in the workspaceâ€™s exports folder."
                            TextWrapping="Wrap" Classes="muted" IsVisible="{Binding IsWindows}" />
                 <CheckBox Content="I approve this verified local build for future Tor sessions" IsChecked="{Binding ApproveRuntime}"
                           IsEnabled="{Binding Idle}" IsVisible="{Binding IsWindows}" />
@@ -133,11 +144,47 @@
                 </WrapPanel>
                 <TextBlock Text="Activation and rollback take effect after restarting Tor Manager." TextWrapping="Wrap" Classes="muted" IsVisible="{Binding IsWindows}" />
               </StackPanel>
-            </StackPanel>
-            <Border Classes="log" DataContext="{Binding $parent[Window].DataContext.Developer}">
+            </Expander>
+            <Expander Header="Technical details" DataContext="{Binding $parent[Window].DataContext.Developer}">
               <StackPanel Spacing="8">
               <SelectableTextBlock Text="{Binding Report}" FontFamily="Consolas, monospace" TextWrapping="Wrap" />
               <SelectableTextBlock Text="{Binding Log}" FontFamily="Consolas, monospace" TextWrapping="Wrap" />
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+          <StackPanel IsVisible="{Binding ShowDeveloperArtifacts}">
+            <Border Classes="card" IsVisible="{Binding $parent[Window].DataContext.HasLibrary}"
+                    DataContext="{Binding $parent[Window].DataContext.Library}">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <ProgressBar Classes="workspace" IsIndeterminate="True" IsVisible="{Binding !Idle}"
+                             AutomationProperties.Name="Runtime verification progress" />
+                <WrapPanel>
+                  <Button Content="Refresh builds" Command="{Binding RefreshCommand}" Margin="0,0,8,4" />
+                  <Button Content="Open builds folder" Click="OpenBuildsFolder" IsEnabled="{Binding HasBuildsFolder}" Margin="0,0,0,4" />
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding Entries}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,4" Spacing="2">
+                        <TextBlock Text="{Binding Display}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Expander Header="Import verified archive">
+                  <StackPanel Spacing="8" IsEnabled="{Binding Idle}">
+                    <TextBlock Text="Use the SHA-256 supplied by the build producer." Classes="muted" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBox Text="{Binding InputPath}" PlaceholderText="Build archive" AutomationProperties.Name="Build archive" />
+                      <Button Grid.Column="1" Content="Browse…" Click="BrowseBuildArchive" />
+                    </Grid>
+                    <TextBox Text="{Binding ExpectedSha256}" PlaceholderText="Expected SHA-256"
+                             MaxLength="64" AutomationProperties.Name="Expected SHA-256" />
+                    <Button Content="Verify and approve on this computer" Command="{Binding ImportCommand}" />
+                  </StackPanel>
+                </Expander>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -170,6 +217,19 @@
                     </StackPanel>
                     <TextBlock Grid.Column="1" Text="{Binding ProcessText}" Classes="muted" />
                   </Grid>
+                  <StackPanel IsVisible="{Binding $parent[Window].DataContext.HasLibrary}"
+                              DataContext="{Binding $parent[Window].DataContext.Library}" Spacing="6">
+                    <ComboBox ItemsSource="{Binding Runnable}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                              IsEnabled="{Binding CanSwitch}" PlaceholderText="Select an approved build"
+                              AutomationProperties.Name="Approved Tor build">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <WrapPanel>
+                      <Button Content="Use selected build" Command="{Binding UseCommand}" Margin="0,0,8,4" />
+                      <Button Content="Use bundled Tor" Command="{Binding BundledCommand}" Margin="0,0,0,4" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" />
+                  </StackPanel>
                   <Expander Header="Executable details" IsVisible="{Binding IsOnline}">
                     <StackPanel Spacing="5">
                       <TextBlock Text="{Binding TorVersionText}" TextWrapping="Wrap" />
@@ -245,7 +305,7 @@
                 <SelectableTextBlock Text="{Binding SelectedPeer.Fingerprint}" TextWrapping="Wrap"
                                      AutomationProperties.Name="Selected contact fingerprint" />
                 <TextBox Text="{Binding OnionAddress, Mode=TwoWay}" IsEnabled="{Binding CanEditSelectedPeer}" MaxLength="62"
-                         PlaceholderText="Selected contact’s v3 onion address" AutomationProperties.Name="Selected contact onion address" />
+                         PlaceholderText="Selected contactâ€™s v3 onion address" AutomationProperties.Name="Selected contact onion address" />
                 <WrapPanel>
                   <Button Content="Save contact address" Command="{Binding SaveEndpointCommand}" Margin="0,0,8,4" />
                   <Button Content="Revoke selected contact" Command="{Binding RevokePeerCommand}" Margin="0,0,8,4" />
@@ -262,7 +322,7 @@
                               Content="I compared this fingerprint over a trusted channel" />
                     <Button Classes="primary" Content="Pair contact" Command="{Binding SavePeerCommand}" />
                     <Button Content="Revoke old pin and pair replacement" Command="{Binding RotatePeerCommand}" />
-                    <TextBlock Text="Replacing the selected contact’s certificate starts a fresh conversation. Queued messages stay with the old certificate."
+                    <TextBlock Text="Replacing the selected contactâ€™s certificate starts a fresh conversation. Queued messages stay with the old certificate."
                                Classes="muted" TextWrapping="Wrap" />
                   </StackPanel>
                 </Expander>
@@ -292,7 +352,12 @@
             </Border>
             <Border Classes="card" DataContext="{Binding $parent[Window].DataContext.Offline.Peer}">
               <StackPanel Spacing="10">
-                <TextBlock Text="Peer connection and messages" Classes="section" />
+                <TextBlock Text="Communication" Classes="section" />
+                <WrapPanel>
+                  <Button Classes="selected" Content="Chat" IsEnabled="False" AutomationProperties.Name="Chat, selected" Margin="0,0,8,4" />
+                  <Button Content="File · planned" IsEnabled="False" Margin="0,0,8,4" />
+                  <Button Content="More · planned" IsEnabled="False" Margin="0,0,0,4" />
+                </WrapPanel>
                 <WrapPanel>
                   <Button Classes="primary" Content="Connect to Peer" Command="{Binding ConnectCommand}" Margin="0,0,8,4" />
                   <Button Content="Disconnect" Command="{Binding DisconnectCommand}" />
@@ -381,7 +446,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="Event log · newest retained within 100 entries" FontWeight="SemiBold" />
+            <TextBlock Text="Event log Â· newest retained within 100 entries" FontWeight="SemiBold" />
             <ItemsControl ItemsSource="{Binding $parent[Window].DataContext.VisibleLogs}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -430,7 +495,7 @@
                          TextWrapping="Wrap" />
               <StackPanel Spacing="7" IsVisible="{Binding $parent[Window].DataContext.CanChooseRuntime}">
                 <TextBlock Text="Tor runtime" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding $parent[Window].DataContext.ActiveRuntime, StringFormat='Active runtime · {0}'}"
+                <TextBlock Text="{Binding $parent[Window].DataContext.ActiveRuntime, StringFormat='Active runtime Â· {0}'}"
                            Classes="live" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding $parent[Window].DataContext.RuntimePreference}" Classes="muted" TextWrapping="Wrap" />
                 <WrapPanel>

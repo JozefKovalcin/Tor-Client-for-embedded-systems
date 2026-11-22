@@ -68,6 +68,8 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
     public ActionCommand SelectBundledRuntimeCommand { get; }
     public ActionCommand SelectCustomRuntimeCommand { get; }
     public DeveloperViewModel? Developer { get; }
+    public RuntimeLibraryViewModel? Library { get; }
+    public bool HasLibrary => Library is not null;
     public bool HasDeveloper => Developer is not null;
     public OfflineTorViewModel? Offline { get; }
     public string? OfflineUnavailableReason { get; }
@@ -85,19 +87,19 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
         _ => "Real Offline"
     };
     public string WorkspaceHeading => IsDeveloper ? "Developer workspace" : "Run Only workspace";
-    public string ActiveRuntime => _activeRuntime switch
+    public string ActiveRuntime => Library?.ActiveName ?? (_activeRuntime switch
     {
         RuntimeSource.Bundled => "Bundled Tor",
         RuntimeSource.CustomVerified => "Custom verified Tor",
         _ => "Tor runtime unavailable"
-    };
+    });
     public string RuntimePreference => _preferredRuntime switch
     {
         RuntimeSource.Bundled => "Next launch: bundled Tor",
         RuntimeSource.CustomVerified => "Next launch: approved custom Tor if available",
         _ => "Next launch: use an approved custom runtime when available"
     };
-    public bool CanChooseRuntime => _hasVerifiedCustomRuntime is not null;
+    public bool CanChooseRuntime => Library is null && _hasVerifiedCustomRuntime is not null;
     public string TaskHeading => _connectionMode switch
     {
         ConnectionMode.Demo => "Simulated tasks",
@@ -133,7 +135,7 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
     public ShellViewModel(ITaskFeed feed, IUiDispatcher dispatcher, SettingsStore settings,
         IOfflineTorService? offline = null, string? offlineUnavailableReason = null, bool showRealWhenUnavailable = false,
         string? bundledRuntime = null, PeerProfileStore? peerProfile = null, HostedOnionStore? hostingIdentity = null,
-        RuntimeSource? activeRuntime = null, Func<bool>? hasVerifiedCustomRuntime = null)
+        RuntimeSource? activeRuntime = null, Func<bool>? hasVerifiedCustomRuntime = null, PortableBuilds? catalogue = null)
     {
         _feed = feed; _dispatcher = dispatcher; _settings = settings;
         var stored = settings.Load(out _settingsNotice);
@@ -164,7 +166,17 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
             new PageViewModel("Settings", "Save your appearance, connection and workspace preferences.", ShowSettings: true)
         }.Where(page => !page.ShowPeers || offline is IPeerTorService).ToArray();
         Offline = offline is null ? null : new(offline, dispatcher, peerProfile, hostingIdentity);
-        if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) Developer = new(dispatcher, bundledRuntime);
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+            Developer = new(dispatcher, bundledRuntime, settings: stored, catalogue: catalogue);
+        if (catalogue is not null && bundledRuntime is not null)
+        {
+            Library = new(catalogue, offline as OfflineTorService, bundledRuntime, activeRuntime == RuntimeSource.Bundled);
+            Library.PropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(Library.ActiveName)) Changed(nameof(ActiveRuntime));
+            };
+            if (Developer is not null) Developer.BuildPublished += () => Library.RefreshCommand.Execute(null);
+        }
         OfflineUnavailableReason = offlineUnavailableReason;
         _connectionMode = stored.PreferredConnection switch
         {
@@ -197,6 +209,7 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
                 ShowRealOfflineCommand.Invalidate();
                 ShowRealOnlineCommand.Invalidate();
                 ShowDeveloperCommand.Invalidate();
+                Library?.Invalidate();
             }
             if (IsDemo) return;
             if (change.PropertyName == nameof(Offline.Tasks)) Changed(nameof(VisibleTasks));
@@ -208,20 +221,29 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
         {
             try
             {
-                _settings.Save(new(Mode: SelectedMode, Theme: Theme, AnimateSimulation: AnimateSimulation,
+                UiSettings preferences = new(Mode: SelectedMode, Theme: Theme, AnimateSimulation: AnimateSimulation,
                     PreferredRuntime: _preferredRuntime, PreferredConnection: _connectionMode,
-                    PreferredWorkspace: _workspaceMode));
+                    PreferredWorkspace: _workspaceMode);
+                _settings.Save(Developer?.Remember(preferences) ?? preferences);
                 SettingsNotice = "UI preferences saved in your local application-data directory.";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             { SettingsNotice = "Settings could not be saved; existing file was preserved."; }
         }, () => !_closing);
+        if (Developer is not null) Developer.PropertyChanged += (sender, change) =>
+        {
+            if (change.PropertyName != nameof(Developer.Target)) return;
+            try { _settings.Save(Developer.Remember(_settings.Load(out _))); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+            { SettingsNotice = "The build target could not be saved."; }
+        };
     }
 
     public async Task OpenAsync()
     {
         if (IsDemo) ReplayCommand.Execute(null);
         if (Offline is not null) await Offline.OpenAsync();
+        if (Library is not null) await Library.RefreshAsync();
     }
 
     public void ShowDemo()
@@ -257,7 +279,9 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
 
     private IEnumerable<PageViewModel> PagesForMode()
     {
-        var connectionPages = IsDemo ? _demoPages : _offlinePages;
+        var connectionPages = IsDemo ? _demoPages.AsEnumerable() : _offlinePages;
+        if (!IsDemo && HasLibrary)
+            connectionPages = connectionPages.Append(new("Builds", "View and approve Tor builds for this computer.", ShowDeveloperArtifacts: true));
         return IsDeveloper
             ? connectionPages.Where(page => !_developerPages.Any(developer => developer.Title == page.Title)).Concat(_developerPages)
             : connectionPages;
@@ -384,6 +408,7 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
         try
         {
             if (Developer is not null) await Developer.CloseAsync();
+            if (Library is not null) await Library.DisposeAsync();
         }
         finally
         {

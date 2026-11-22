@@ -15,6 +15,33 @@ internal static class Program
 
     private static async Task Main(string[] args)
     {
+        if (args is ["--portable-smoke", var archive, var digest, var portableBundled, var portableRoot])
+        {
+            await PortableSmoke(archive, digest, portableBundled, portableRoot).WaitAsync(TimeSpan.FromMinutes(2));
+            Console.WriteLine("PASS portable build import, move, profile isolation, live selection, corruption check and offline restart");
+            return;
+        }
+        if (args is ["--wsl-build", var distribution, var user, var source, var wslWorkspace, var cache, var output])
+        {
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+            using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+            var run = "run-" + Guid.NewGuid().ToString("N");
+            Task<JsonElement> Step(string action, string approval = "") => LinuxDeveloperRunner.RunAsync(action,
+                source, wslWorkspace, cache, run, approval, Console.Error.WriteLine, limit.Token, distribution, user);
+            var plan = await Step("scan");
+            Assert(plan.GetProperty("readyForExecution").GetBoolean(), plan.ToString());
+            var build = await Step("build", plan.GetProperty("executionInputSha256").GetString()!);
+            Assert(build.GetProperty("status").GetString() == "PASS", build.ToString());
+            var smoke = await Step("smoke");
+            var package = await Step("export");
+            var path = @"\\wsl.localhost\" + distribution + package.GetProperty("path").GetString()!.Replace('/', '\\');
+            var version = smoke.GetProperty("version").GetString()!.Split(' ')[2].TrimEnd('.');
+            var catalogue = new PortableBuilds(Path.Combine(output, "builds"), Path.Combine(output, "approvals"));
+            var entry = await catalogue.PublishAsync(path, package.GetProperty("sha256").GetString()!, version, "native-linux", limit.Token);
+            Assert(catalogue.List().Single() == entry && !entry.CanRun && entry.Target == PortableBuilds.Linux, entry.Display);
+            Console.WriteLine($"PASS Windows-to-WSL2 Linux compile, SAFECOOKIE smoke, export and catalogue publication · {path}");
+            return;
+        }
         if (args is ["--linux-smoke", var linuxPackage, var linuxState])
         {
             if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
@@ -88,6 +115,56 @@ internal static class Program
         await Group("service-crash-recovery-does-not-launch", () => Recovery(Fresh(root)));
         await Group("service-slow-subscriber-keeps-current-snapshot", () => SlowSubscriber(Fresh(root)));
         Console.WriteLine("11 offline application behavior groups PASS");
+    }
+
+    private static async Task PortableSmoke(string archive, string digest, string bundled, string root)
+    {
+        Directory.CreateDirectory(root);
+        var builds = Path.Combine(root, "builds");
+        var approvals = Path.Combine(root, "approvals");
+        var target = Path.Combine(builds, PortableBuilds.LocalTarget);
+        Directory.CreateDirectory(target);
+        var copied = Path.Combine(target, Path.GetFileName(archive));
+        File.Copy(archive, copied);
+        var catalogue = new PortableBuilds(builds, approvals);
+        Assert(catalogue.List().Single().CanRun == false, "Copying alone never approves a build");
+        try
+        {
+            await catalogue.ImportAsync(copied, new string('0', 64));
+            throw new InvalidOperationException("Unexpected approval of a different hash");
+        }
+        catch (InvalidDataException) { }
+        var published = await catalogue.ImportAsync(copied, digest);
+        Assert(published.CanRun, "Offline import approved the exact native archive");
+        var moved = Path.Combine(root, "moved-builds");
+        Directory.Move(builds, moved);
+        catalogue = new(moved, approvals);
+        var ready = catalogue.List().First(item => item.CanRun);
+        Assert(new PortableBuilds(moved, Path.Combine(root, "other-profile")).List().All(item => !item.CanRun),
+            "A different approval scope must explicitly approve the archive");
+        var state = Path.Combine(root, "state");
+        await using var tor = OperatingSystem.IsWindows() ? OfflineTorService.CreateWindows(bundled, state) :
+            OperatingSystem.IsLinux() ? OfflineTorService.CreateLinux(bundled, state) :
+            throw new PlatformNotSupportedException();
+        await tor.SelectRuntimeAsync(catalogue, ready);
+        await tor.StartAsync();
+        await Until(tor, item => item.SessionStatus == TorSessionStatus.RunningOffline && item.ControlStatus == TorControlStatus.Authenticated);
+        try
+        {
+            await tor.SelectRuntimeAsync(catalogue, null);
+            throw new Exception("Runtime changed during an active session");
+        }
+        catch (InvalidOperationException) when (tor.Snapshot.ProcessId is not null) { }
+        await tor.StopAsync();
+        Assert(tor.Snapshot.CurrentTask?.RawExitCode == 0, "Approved runtime shuts down cleanly");
+        await File.AppendAllTextAsync(ready.Path, "changed");
+        await tor.StartAsync();
+        Assert(tor.Snapshot.PackageStatus == RuntimePackageStatus.Invalid && tor.Snapshot.ProcessId is null,
+            "Start rechecks the archive even when a private staged binary exists");
+        await tor.SelectRuntimeAsync(catalogue, null);
+        await tor.StartAsync();
+        await Until(tor, item => item.SessionStatus == TorSessionStatus.RunningOffline);
+        await tor.StopAsync();
     }
 
     [SupportedOSPlatform("windows")]

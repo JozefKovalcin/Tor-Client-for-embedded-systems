@@ -15,6 +15,7 @@ public sealed class WindowsDeveloperRunner(Action<string> log) : ITaskHandler
         @"C:\Program Files\Python312\python.exe", @"C:\msys64\ucrt64\bin\python.exe"];
     public CommandKind Kind => CommandKind.WindowsDeveloper;
     public uint? CommittedInstallExitCode { get; private set; }
+    public string? BuiltId { get; private set; }
     public static bool HasPython => FindPython() is not null;
 
     private static string? FindPython() => PythonPaths.FirstOrDefault(File.Exists);
@@ -27,6 +28,8 @@ public sealed class WindowsDeveloperRunner(Action<string> log) : ITaskHandler
             return new(null, BlockedReason: "unsupported-developer-operation");
         var result = await RunAsync(task, log, cancellationToken, phase => context.Report(phase)).ConfigureAwait(false);
         if (result.InstallCommitted) CommittedInstallExitCode = result.ExitCode;
+        if (task.Action == WindowsDeveloperAction.Build && result.ExitCode == 0)
+            BuiltId = result.Output.Split('\n').FirstOrDefault(line => line.StartsWith("Build ID ", StringComparison.Ordinal))?[9..].Trim();
         return new(result.ExitCode);
     }
 

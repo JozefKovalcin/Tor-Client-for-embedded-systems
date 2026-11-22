@@ -26,7 +26,9 @@ public sealed partial class App : Application
                 offline, unavailable, showRealWhenUnavailable: OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
                 bundledRuntime: bundled, peerProfile: peerProfile, hostingIdentity: hostingIdentity,
                 activeRuntime: activeRuntime, hasVerifiedCustomRuntime: canSelectRuntime
-                    ? () => WindowsRuntimeSelection.ForCurrentUser().ReadRuntime(bundled).IsCustom : null);
+                    ? () => WindowsRuntimeSelection.ForCurrentUser().ReadRuntime(bundled).IsCustom : null,
+                catalogue: OperatingSystem.IsWindows() || OperatingSystem.IsLinux()
+                    ? PortableBuilds.ForApplication(AppContext.BaseDirectory) : null);
             model.PropertyChanged += (_, change) =>
             {
                 if (change.PropertyName == nameof(model.Theme))
