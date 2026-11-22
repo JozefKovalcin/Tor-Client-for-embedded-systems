@@ -80,6 +80,8 @@ def locked_archives(feed, reviewed, runtime_packs):
 def developer_files():
     for pattern in (
         "scripts/windows_developer/*.py", "scripts/dependencies/*.py", "scripts/contracts.py",
+        "scripts/native_linux/*.py", "config/native-linux/v1.json", "config/sources.lock.json",
+        "config/upstream/*.hash",
         "config/contracts/v1/*.json", "config/dependencies/manifest-v1.json",
         "windows-native/build-windows.sh", "windows-native/source-manifest.json", "windows-native/RUNTIME.md",
         "windows-native/scripts/prepare.py", "windows-native/scripts/package.sh", "windows-native/scripts/package.py",
@@ -240,10 +242,18 @@ def pack(publish, feed, runtime, destination, version, objdump, system32):
     })
     if clean_source() != source:
         raise ValueError("Source changed during packaging")
+    readme = artifacts.pop("README.md")
+    artifacts = {f"app/{name}": data for name, data in artifacts.items()}
+    artifacts.update({
+        "README.md": readme,
+        "tor-manager.layout": b"1\n",
+        "Start Tor Manager.cmd": b'@echo off\r\n"%~dp0app\\Tor.Desktop.exe" %*\r\n',
+    })
     metadata = {"schemaVersion": 1, "version": version, "sourceCommit": source, "runtimeIdentifier": "win-x64",
                 "selfContained": True, "cleanHostQualification": "NOT RUN", "publicTorQualification": "NOT RUN",
                 "files": {name: {"bytes": len(data), "sha256": sha(data)} for name, data in sorted(artifacts.items())}}
     artifacts["manifest.json"] = (json.dumps(metadata, indent=2) + "\n").encode()
+    artifacts.update(dict.fromkeys(("builds/", "builds/windows-x64/", "builds/linux-x64/"), b""))
     write_zip(destination, artifacts)
     return {"path": str(destination), "bytes": destination.stat().st_size,
             "sha256": sha(destination.read_bytes()), "inventoryEntries": len(artifacts), "sourceCommit": source}

@@ -1,6 +1,6 @@
 # Tor Manager for Windows x64
 
-Extract the entire ZIP and run `Tor.Desktop.exe`. The package includes .NET
+Extract the entire ZIP and run `Start Tor Manager.cmd`. The package includes .NET
 and the native Tor client. Verify the ZIP SHA-256 against the accompanying
 release evidence before extracting it. `manifest.json` inventories every
 payload with its byte count and SHA-256.
@@ -11,15 +11,23 @@ payload with its byte count and SHA-256.
    bootstrap. On **Peers**, create the local TLS identity and verify the
    other peer's full fingerprint over a trusted channel before pairing.
    The host can create a saved onion address and share it with the contact.
-3. Use **Developer** for dependency checks, approved local installation
-   plans, building from verified sources and testing or exporting builds.
-   Use **Settings** to choose the bundled or approved runtime for the next
-   launch. Stop Tor before approving a build or rolling back a runtime.
+3. In **Developer**, choose **Windows x64** for MSYS2 UCRT64 or **Linux x64**
+   for Ubuntu 24.04 in WSL2. Expand **Advanced** to set the source and
+   workspace paths. Scan the tools, approve compilation, then select
+   **Build and verify**. Embedded Yocto is planned.
+4. **Builds** lists portable archives in `builds/windows-x64/` and
+   `builds/linux-x64/`. To import an archive for use, enter the producer's
+   SHA-256. Change Tor on the **Dashboard** while the current session is stopped.
 
 The default writable state is under `%LOCALAPPDATA%\TorManagerOffline`.
 For an isolated instance, pass `--state-dir` with an absolute path outside
 the extracted directory. Keep that directory private. It can contain Tor
 identities, contact pins and encrypted message state.
+
+Runtime approvals live under `%LOCALAPPDATA%\TorManagerRuntimeSelection\catalogue`.
+Keep the exact archive bytes when moving the whole folder. An existing approval
+still applies under the same Windows account on the same computer. On another
+computer, re-import the archive with the producer's SHA-256.
 
 ## Build the local candidate
 
