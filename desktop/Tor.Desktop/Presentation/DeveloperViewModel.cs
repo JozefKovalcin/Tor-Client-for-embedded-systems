@@ -97,7 +97,8 @@ internal sealed class DeveloperViewModel : ObservableModel
     public UiSettings Remember(UiSettings settings) => settings with
     {
         PreferredBuildTarget = Target?.Target, WslDistribution = WslDistribution, WslUser = WslUser,
-        LinuxCheckout = SourceCheckout, LinuxWorkspace = _linuxWorkspace, LinuxSources = _linuxSources
+        LinuxCheckout = SourceCheckout, LinuxWorkspace = _linuxWorkspace, LinuxSources = _linuxSources,
+        WindowsWorkspace = _workspace, WindowsSources = _sources
     };
     public string SourceCheckout { get => _sourceCheckout; set { if (Set(ref _sourceCheckout, value)) InputsChanged(); } }
     public string Workspace
@@ -126,6 +127,7 @@ internal sealed class DeveloperViewModel : ObservableModel
         .Where(row => row.Requirement.EndsWith(" · required", StringComparison.Ordinal) && row.Status != "AVAILABLE").ToArray();
     public string ScanSummary => _ready ? "Ready to build" : Blockers.Count != 0
         ? $"{Blockers.Count} required checks need attention" : "Target readiness has not been confirmed.";
+    public bool CanApproveCompilation => Idle && _ready;
     public IReadOnlyList<DeveloperBuild> Builds { get => _builds; private set => Set(ref _builds, value); }
     public DeveloperBuild? Selected { get => _selected; set { if (Set(ref _selected, value)) RefreshSelection(); } }
     public DeveloperBuild? CompareWith { get => _compareWith; set { if (Set(ref _compareWith, value)) RefreshSelection(); } }
@@ -167,6 +169,8 @@ internal sealed class DeveloperViewModel : ObservableModel
         _linuxWorkspace = settings?.LinuxWorkspace ?? "";
         _linuxSources = settings?.LinuxSources ?? "";
         _sourceCheckout = settings?.LinuxCheckout ?? "";
+        _workspace = settings?.WindowsWorkspace ?? _workspace;
+        _sources = settings?.WindowsSources ?? _sources;
         if (OperatingSystem.IsLinux())
         {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -629,6 +633,7 @@ internal sealed class DeveloperViewModel : ObservableModel
     {
         Changed(nameof(Idle));
         Changed(nameof(ScanSummary));
+        Changed(nameof(CanApproveCompilation));
         foreach (var command in _commands) command.Invalidate();
         CancelCommand.Invalidate();
     }

@@ -51,7 +51,7 @@
                     <Button Content="Scan tools" Command="{Binding ScanCommand}" Margin="0,0,8,4" />
                     <Button Classes="primary" Content="Build and verify" Command="{Binding BuildCommand}" Margin="0,0,0,4" />
                   </WrapPanel>
-                  <CheckBox Content="I approve compiling the verified inputs" IsChecked="{Binding Confirmed}" IsEnabled="{Binding Idle}" />
+                  <CheckBox Content="I approve compiling the verified inputs" IsChecked="{Binding Confirmed}" IsEnabled="{Binding CanApproveCompilation}" />
                   <ItemsControl ItemsSource="{Binding Blockers}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>

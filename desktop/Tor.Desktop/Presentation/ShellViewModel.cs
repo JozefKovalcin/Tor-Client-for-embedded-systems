@@ -8,8 +8,7 @@ namespace TorManager.Desktop.Presentation;
 internal sealed record NoticeCard(string Title, string Detail);
 internal sealed record PageViewModel(string Title, string Description, bool ShowTasks = false,
     bool ShowDependencies = false, bool ShowSettings = false, IReadOnlyList<NoticeCard>? Notices = null,
-    bool ShowOffline = false, bool ShowDeveloper = false, bool ShowDeveloperDependencies = false,
-    bool ShowDeveloperBuild = false, bool ShowDeveloperArtifacts = false, bool ShowPeers = false)
+    bool ShowOffline = false, bool ShowDeveloper = false, bool ShowDeveloperArtifacts = false, bool ShowPeers = false)
 {
     public string Icon => Title switch
     {
@@ -38,8 +37,7 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
     private readonly IReadOnlyList<PageViewModel> _offlinePages;
     private readonly IReadOnlyList<PageViewModel> _developerPages =
     [
-        new("Dependencies", "Check the local tools and pinned source archives.", ShowDeveloper: true, ShowDeveloperDependencies: true),
-        new("Build Manager", "Verify local inputs and compile with the native toolchain.", ShowDeveloper: true, ShowDeveloperBuild: true),
+        new("Build Manager", "Choose a target, scan the tools and compile from verified sources.", ShowDeveloper: true),
         new("Builds", "Inspect build records and run offline acceptance checks.", ShowDeveloper: true, ShowDeveloperArtifacts: true)
     ];
     private PageViewModel _currentPage;

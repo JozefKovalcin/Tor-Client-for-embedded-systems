@@ -98,6 +98,8 @@ public static class LinuxDeveloperRunner
         var buffer = new StringBuilder();
         while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
         {
+            line = line.Replace("\0", "");
+            if (string.IsNullOrWhiteSpace(line)) continue;
             if (buffer.Length < 4096) buffer.AppendLine(line);
             log(line);
         }

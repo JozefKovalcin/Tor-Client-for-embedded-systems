@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Tor.Adapters.Windows;
 using Tor.Application;
@@ -20,6 +21,18 @@ internal static class Program
             await PortableSmoke(archive, digest, portableBundled, portableRoot).WaitAsync(TimeSpan.FromMinutes(2));
             Console.WriteLine("PASS portable build import, move, profile isolation, live selection, corruption check and offline restart");
             return;
+        }
+        if (args is ["--portable-reject", var invalidArchive, var invalidDigest, var catalogueRoot, var reason])
+        {
+            var catalogue = new PortableBuilds(Path.Combine(catalogueRoot, "builds"), Path.Combine(catalogueRoot, "approvals"));
+            try { await catalogue.ImportAsync(invalidArchive, invalidDigest); }
+            catch (Exception error) when (error is IOException or InvalidDataException)
+            {
+                Assert(error.Message.Contains(reason, StringComparison.Ordinal), error.Message);
+                Console.WriteLine("PASS rejected runtime archive · " + error.Message);
+                return;
+            }
+            throw new InvalidOperationException("The invalid runtime was accepted");
         }
         if (args is ["--wsl-build", var distribution, var user, var source, var wslWorkspace, var cache, var output])
         {
@@ -142,6 +155,15 @@ internal static class Program
         var ready = catalogue.List().First(item => item.CanRun);
         Assert(new PortableBuilds(moved, Path.Combine(root, "other-profile")).List().All(item => !item.CanRun),
             "A different approval scope must explicitly approve the archive");
+        var foreign = Path.Combine(root, "foreign-approvals");
+        PrivateStorage.CreateNewDirectory(foreign);
+        var manifest = digest + ".json";
+        var otherMachine = JsonNode.Parse(File.ReadAllText(Path.Combine(approvals, manifest)))!.AsObject();
+        otherMachine["machine"] = new string('1', 64);
+        using (var file = PrivateStorage.OpenPrivateFile(Path.Combine(foreign, manifest), FileMode.CreateNew))
+            JsonSerializer.Serialize(file, otherMachine);
+        Assert(new PortableBuilds(moved, foreign).List().All(item => !item.CanRun),
+            "A copied receipt from a different machine cannot authorize launch");
         var state = Path.Combine(root, "state");
         await using var tor = OperatingSystem.IsWindows() ? OfflineTorService.CreateWindows(bundled, state) :
             OperatingSystem.IsLinux() ? OfflineTorService.CreateLinux(bundled, state) :

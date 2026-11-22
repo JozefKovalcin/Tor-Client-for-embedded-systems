@@ -10,7 +10,8 @@ internal sealed record UiSettings(int SchemaVersion = 1, string Mode = "Run Only
     bool AnimateSimulation = true, RuntimeSource? PreferredRuntime = null,
     ConnectionMode? PreferredConnection = null, WorkspaceMode? PreferredWorkspace = null,
     BuildTarget? PreferredBuildTarget = null, string? WslDistribution = null, string? LinuxCheckout = null,
-    string? LinuxWorkspace = null, string? LinuxSources = null, string? WslUser = null);
+    string? LinuxWorkspace = null, string? LinuxSources = null, string? WslUser = null,
+    string? WindowsWorkspace = null, string? WindowsSources = null);
 
 internal sealed class SettingsStore(string path)
 {
