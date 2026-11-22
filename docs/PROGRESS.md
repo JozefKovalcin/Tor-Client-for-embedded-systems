@@ -1,3 +1,48 @@
+## Výber cieľa a prenosné buildy Tor Managera — 22. 11. 2026
+
+Vetva `codex/manager-build-targets` pridáva výber medzi Windows x64,
+Linux x64 a plánovaným Embedded Yocto. Windows používa MSYS2 UCRT64 alebo
+vybranú distribúciu Ubuntu 24.04 vo WSL2. Linux používa natívny recept a
+pri cieli Windows zobrazí požiadavku spustiť Manager priamo na Windowse.
+Po zostavení prejde runtime offline skúškou cez `--version`, `--verify-config`,
+SAFECOOKIE a riadený exit 0. Komunikácia zostáva dostupná cez Chat so
+zobrazenými plánovanými režimami File a More.
+
+Stránka **Builds** číta `builds/windows-x64/` a `builds/linux-x64/`.
+Import vyžaduje SHA-256 od pôvodného producenta, zhodný inventár a
+offline skúšku na cieľovom OS. Schválenie je súkromné pre účet a počítač,
+viazané na presný hash archívu. Dashboard prepína runtime pri zastavenom
+Tore. Pred štartom sa znova overí archív aj jeho súkromná kópia. Obnova po
+páde pracuje s identitou procesu a autentifikovaným lokálnym Control.
+
+| Skúška | Výsledok |
+| --- | --- |
+| `scripts/check.py` pri zdroji `128a7b7` | Windows 189 PASS / 10 SKIPPED. Ubuntu 24.04 vo WSL2 196 PASS / 3 SKIPPED. |
+| Natívny Windows x64 build | PASS. UCRT64 `optimized-static` runtime `run-juamk0f4` prešiel kompiláciou, PE kontrolou, offline skúškou a exportom. Manager schválil tento ZIP po vlastnej offline skúške a spustil z neho novú reláciu. |
+| Skutočný Windows → WSL2 build | PASS. Linux x64 runtime `run-7b31d3e6e3f0443b8c3d6ff63f407c23` prešiel kompiláciou, offline SAFECOOKIE, exportom a publikovaním na Windowse. Rovnaký archív prešiel importom a offline reláciou v Ubuntu. |
+| Ochrana importu a štartu | PASS na Windowse a Ubuntu. Zlý hash, zmena schváleného archívu a ARM64 testovacie hlavičky boli zamietnuté. Presun priečinka zachoval schválenie a simulovaný cudzí počítač ho neprevzal. |
+| Verejný Tor medzi Windows a Ubuntu | PASS s priloženými Tor runtimami. Oba uzly dosiahli 100 % bootstrap a dve kolá mTLS s presnou správou z 4 096 znakov a čísla kola v oboch smeroch. Ubuntu obnovilo rovnakú v3 onion adresu, pôvodný Windows proces sa znovu pripojil a všetky Tor procesy skončili s kódom 0. |
+| Offline relácia a obnova | PASS. Opakovaný štart a stop prešiel na oboch OS. Po násilnom ukončení vlastníka sa jeho Tor ukončil a znovuotvorený Manager zobrazil prerušenú úlohu na Windowse aj v Ubuntu. |
+| Rozbalený Manager | PASS. Windows načítal priložený .NET. Linuxový spúšťač otvoril okno v kompaktnom Xvfb a obsah prešiel kontrolou SHA-256. |
+| Staršia glibc, iný fyzický počítač, čisté hosty a Yocto | SKIPPED. Staršie Linux prostredie a druhý fyzický hostiteľ sa nepoužili. Yocto je plánovaný cieľ. |
+
+Windows sken teraz vopred odmietne príliš dlhú cestu pracovného adresára.
+Prvý natívny pokus `run-2in1vaex` skončil v OpenSSL, keď binutils
+nedokázal otvoriť vytvorený objekt s 260-znakovou absolútnou cestou.
+Obmedzenie skenu na 72 znakov rezervuje miesto pre generované názvy.
+V tomto kole sa balíky do systému neinštalovali. Vo WSL2 sa chýbajúce
+balíky riešia vo vybranej distribúcii.
+
+Výstupy z `128a7b7` sú v ignorovanom `build/manager-targets-artifacts/`
+v pracovnom strome. Logy skúšok ostali v `build/manager-targets-*.log`.
+
+| Výstup | SHA-256 |
+| --- | --- |
+| `TorManager-Windows-x64.zip` | `f10a57a2be57cbb50b7eb7c70f47562eef41f052ea1dbb4bf39a0d0ea74f8309` |
+| `TorManager-Linux-x64.tar.gz` | `6bb5c06f04f59d6b3759f60fc497d689fd03005b5b82b02fb2c987cf0be45e3e` |
+| `tor-0.4.9.14-optimized-static-run-juamk0f4.zip` | `d6f0309d66e63455d018965b3e148705d21090a88cc1c25cfa3cdc5540b35fec` |
+| `tor-0.4.9.14-native-linux-a1a30396c424.tar.gz` | `a1a30396c424700bfc27e5b5adce65b398f2eb169d1f197b6b4ae352b8d15e65` |
+
 ## Tor Manager Run Only na Windows a Linuxe — 19. 11. 2026
 
 Vetva `codex/linux-run-only` pridáva Linux x86_64 **Real Offline**,
