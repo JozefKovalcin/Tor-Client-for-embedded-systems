@@ -1,0 +1,19 @@
+{
+  "machine": "pico-imx6ul",
+  "baseboard": "pi",
+  "device_tree": "nxp/imx/imx6ul-pico-pi-qca.dtb",
+  "manifest": {
+    "url": "https://github.com/TechNexion/tn-imx-yocto-manifest.git",
+    "revision": "b83d512b2101631cc86e91f53cffea50957b8b41",
+    "name": "imx-6.18.37-2.1.0.xml",
+    "sha256": "e664b36d437d772b0e222423546069863f9b910e711d55e4459d51dc9e3fc1f3"
+  },
+  "vendor_bsp": "a94b0ced2426b18bdb754ed08b22f1a509f66ad2",
+  "kernel": "3aa0bb46809d994656c787d0f9afce7f6bb5a957",
+  "u_boot": "849aa387f9d5e690e497c8785a8d177244bcf320",
+  "prototype_go_sdk": {
+    "url": "https://go.dev/dl/go1.26.4.linux-amd64.tar.gz",
+    "sha256": "1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f",
+    "license": "BSD-3-Clause"
+  }
+}

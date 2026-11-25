@@ -73,12 +73,13 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
     public string? OfflineUnavailableReason { get; }
     public bool HasOfflineUnavailableReason => OfflineUnavailableReason is not null;
     public bool HasOffline => Offline is not null;
+    public bool IsBoard => Offline?.BoardMode == true;
     public bool IsDemo => _connectionMode == ConnectionMode.Demo;
     public bool IsRealOffline => _connectionMode == ConnectionMode.RealOffline;
     public bool IsOnline => _connectionMode == ConnectionMode.RealOnline;
     public bool IsDeveloper => _workspaceMode == WorkspaceMode.Developer;
     public bool HasOnline => Offline?.SupportsOnline == true;
-    public string ModeHeading => _connectionMode switch
+    public string ModeHeading => IsBoard ? "PICO board" : _connectionMode switch
     {
         ConnectionMode.Demo => "Demo · simulated data",
         ConnectionMode.RealOnline => "Real Online",
@@ -158,7 +159,9 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
         };
         _offlinePages = new[]
         {
-            new PageViewModel("Dashboard", "Start and monitor the verified Tor runtime.", ShowOffline: true),
+            offline is PicoTorService
+                ? new PageViewModel("Board", "Connect and pair the PICO running Tor.", ShowOffline: true)
+                : new PageViewModel("Dashboard", "Start and monitor the verified Tor runtime.", ShowOffline: true),
             new PageViewModel("Peers", "Pair contacts and exchange messages over Tor.", ShowPeers: true),
             new PageViewModel("Logs and Progress", "Task history and sanitized lifecycle events from this workspace.", ShowTasks: true),
             new PageViewModel("Settings", "Save your appearance, connection and workspace preferences.", ShowSettings: true)
@@ -176,13 +179,13 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
             if (Developer is not null) Developer.BuildPublished += () => Library.RefreshCommand.Execute(null);
         }
         OfflineUnavailableReason = offlineUnavailableReason;
-        _connectionMode = stored.PreferredConnection switch
+        _connectionMode = IsBoard && Offline!.SelectOnline(true) ? ConnectionMode.RealOnline : stored.PreferredConnection switch
         {
             ConnectionMode.Demo => ConnectionMode.Demo,
             ConnectionMode.RealOnline when HasOnline && Offline!.SelectOnline(true) => ConnectionMode.RealOnline,
             _ => offline is null && !showRealWhenUnavailable ? ConnectionMode.Demo : ConnectionMode.RealOffline
         };
-        _workspaceMode = stored.PreferredWorkspace == WorkspaceMode.Developer && HasDeveloper
+        _workspaceMode = !IsBoard && stored.PreferredWorkspace == WorkspaceMode.Developer && HasDeveloper
             ? WorkspaceMode.Developer : WorkspaceMode.RunOnly;
         Pages = new(PagesForMode());
         _currentPage = Pages[0];

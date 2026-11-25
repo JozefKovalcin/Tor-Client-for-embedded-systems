@@ -478,7 +478,7 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
                 ? (port, ct) => hostingStore!.RegisterAsync((IPersistentOnionPeerTransport)transport, port, action, confirmedAddress, ct)
                 : null;
             await using var host = await PeerHost.StartAsync(transport, local, fingerprint, token, protocol, register);
-            if (hostAction is not null)
+            if (hostAction is not null || transport is PicoOnionTransport)
             {
                 registeredPersistent = host.Address;
                 ReadHostingIdentity();
@@ -567,7 +567,7 @@ internal sealed class PeerViewModel(IPeerTorService tor, PeerProfileStore? profi
                 : string.Equals(request.Address.Host, OnionAddress.Trim(), StringComparison.OrdinalIgnoreCase))
             && CanBegin() && tor.GetPeerTransport() is { } current && (previous is null || current.Lifetime != previous.Lifetime)
             && !current.Lifetime.IsCancellationRequested)
-            Begin(request.Hosting, request.Hosting ? HostingIdentityAction.Restore : null);
+            Begin(request.Hosting, request.Hosting && hostingStore is not null ? HostingIdentityAction.Restore : null);
     }
 
     private async Task ReadPeerAsync(PeerConnection peer, CancellationToken token, PeerDeliveryStore? store)

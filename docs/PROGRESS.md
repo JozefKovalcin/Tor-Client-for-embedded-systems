@@ -829,3 +829,21 @@ regression passed. The mock now intercepts only explicit no-follow stats of
 the tested archive; unrelated filesystem calls remain real. This is a test
 portability correction, with no product behavior change. Full local validation
 was repeated after correction; the first CI failure remains preserved.
+# PICO USB and Tor Manager — 2026-11-25
+
+The plug-and-play prototype targets one physical PICO-IMX6UL with the
+PICO-PI Rev. B1 carrier and a compatible Manager running local Tor on the
+other side. The host has a Board view and a CLI sharing the Peers profile.
+The ARM agent uses authenticated USB CDC-NCM, local SAFECOOKIE, and the
+board's Onion Service v3. Windows and Linux x64 packages were staged and
+their extracted CLI entry points ran successfully.
+
+On the existing vendor OS, Windows enumerated the temporary NCM gadget
+through the available hub. The PC paired with the board and retrieved
+authenticated bootstrap at 100% and its public v3 address. The candidate
+Yocto baseline and minimal images have pinned sources and a common build
+path. The physical RAM test verified exact messages and delivery ACKs in
+both directions with native Windows Tor over the public network.
+Qualification of the images, persistent state, direct USB power and native
+Ubuntu USB remains open.
+[Physical results and archive hashes](../reports/pico-plug-and-play-2026-11-25/README.md)

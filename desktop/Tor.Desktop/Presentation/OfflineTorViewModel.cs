@@ -34,6 +34,12 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
     public AsyncCommand NewIdentityCommand { get; }
     public AsyncCommand CheckConnectivityCommand { get; }
     public PeerViewModel? Peer { get; }
+    public bool BoardMode => _service is PicoTorService;
+    public AsyncCommand PairBoardCommand { get; }
+    private string _boardCode = "";
+    public string BoardCode { get => _boardCode; set => Set(ref _boardCode, value ?? ""); }
+    private string _boardPairingStatus = "";
+    public string BoardPairingStatus { get => _boardPairingStatus; private set => Set(ref _boardPairingStatus, value); }
     public TaskCard? CurrentTask { get; private set; }
     public IReadOnlyList<TaskCard> Tasks { get; private set; } = [];
     public IReadOnlyList<LogCard> Logs { get; private set; } = [];
@@ -152,6 +158,7 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
         _online = service as IOnlineTorService;
         _dispatcher = dispatcher;
         _snapshot = service.Snapshot;
+        PairBoardCommand = new(PairBoardAsync, () => BoardPairingStatus = "Pairing could not be completed.", () => BoardMode && !_closing);
         StartCommand = new(() => StartAsync(restart: false), () => ReportActionError("Start failed. Review the task and runtime status."),
             () => !_closing && !_refreshing && !_stopping && _startRequest is null && _service.Snapshot.CanStart &&
                 (!IsOnline || TrySocksPort(out _)));
@@ -168,6 +175,24 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
         CheckConnectivityCommand = new(() => ApplyOnlineActionAsync((service, token) => service.CheckConnectivityAsync(token)),
             () => ReportActionError("The SOCKS5 connectivity check could not finish."), CanInvokeOnlineAction);
         Apply(_snapshot);
+    }
+
+    private async Task PairBoardAsync()
+    {
+        if (_service is not PicoTorService board) return;
+        var code = BoardCode;
+        BoardCode = "";
+        BoardPairingStatus = "Pairing…";
+        var token = _lifetime.Token;
+        try
+        {
+            await board.Device.PairAsync(code, token);
+            BoardPairingStatus = "Board paired.";
+            await board.RefreshAsync(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        { BoardPairingStatus = error.Message; }
     }
 
     public async Task OpenAsync()

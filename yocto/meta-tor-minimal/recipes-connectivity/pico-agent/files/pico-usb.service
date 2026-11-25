@@ -1,0 +1,17 @@
+[Unit]
+Description=PICO USB CDC-NCM
+Requires=sys-kernel-config.mount
+After=sys-kernel-config.mount
+RequiresMountsFor=/state
+ConditionPathExists=/state/pico-agent/device.json
+ConditionPathExists=/state/pico-usb.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/state/pico-usb.conf
+ExecStart=/usr/libexec/pico-usb-start
+ExecStop=/usr/libexec/pico-usb-ncm stop
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,24 @@
+SUMMARY = "Tor client and v3 Onion Service daemon for the PICO"
+LICENSE = "BSD-3-Clause"
+LIC_FILES_CHKSUM = "file://LICENSE;md5=1c49e60ec3ca90464faf1a4d6c19e384"
+SRC_URI = "https://dist.torproject.org/tor-${PV}.tar.gz file://torrc file://tor-pico.service"
+SRC_URI[sha256sum] = "182449ac1c8ff43278da27b69b02040e11d03d0327db6d9126e4190ec6235e4a"
+DEPENDS = "libevent openssl zlib libseccomp"
+S = "${UNPACKDIR}/tor-${PV}"
+inherit autotools pkgconfig systemd useradd
+
+EXTRA_OECONF = "--disable-asciidoc --disable-manpage --disable-unittests --disable-module-relay --disable-module-dirauth --enable-seccomp"
+USERADD_PACKAGES = "${PN}"
+GROUPADD_PARAM:${PN} = "-g 905 tor"
+USERADD_PARAM:${PN} = "--uid 905 --gid tor --system --home /var/lib/tor --no-create-home --shell /sbin/nologin tor"
+SYSTEMD_SERVICE:${PN} = "tor-pico.service"
+
+do_install:append () {
+    install -d ${D}${sysconfdir}/tor ${D}${systemd_system_unitdir} ${D}${libdir}/tmpfiles.d ${D}${localstatedir}/lib
+    install -m 0644 ${UNPACKDIR}/torrc ${D}${sysconfdir}/tor/torrc
+    install -m 0644 ${UNPACKDIR}/tor-pico.service ${D}${systemd_system_unitdir}/
+    printf 'd /state/tor 0750 tor tor -\n' > ${D}${libdir}/tmpfiles.d/tor-pico.conf
+    ln -s /state/tor ${D}${localstatedir}/lib/tor
+}
+
+FILES:${PN} += "${libdir}/tmpfiles.d/tor-pico.conf ${localstatedir}/lib/tor"

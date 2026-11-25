@@ -1,0 +1,6 @@
+# SPL and FAT boot partition follow the TechNexion MX6 layout.
+part u-boot --source rawcopy --sourceparams="file=${SPL_BINARY}" --ondisk ${WIC_FSTAB_BLKDEV} --no-table --align ${IMX_BOOT_SEEK}
+part /boot --source bootimg-partition --ondisk ${WIC_FSTAB_BLKDEV} --fstype=vfat --label boot --active --align ${IMAGE_ROOTFS_ALIGNMENT} --size 16
+part / --source rootfs --ondisk ${WIC_FSTAB_BLKDEV} --fstype=squashfs --label root --align ${IMAGE_ROOTFS_ALIGNMENT}
+part /state --ondisk ${WIC_FSTAB_BLKDEV} --fstype=ext4 --label tor-state --align ${IMAGE_ROOTFS_ALIGNMENT} --fixed-size 64M
+bootloader --ptable msdos

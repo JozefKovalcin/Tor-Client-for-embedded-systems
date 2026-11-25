@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+ids=$(/usr/bin/pico-agent usb-id /state/pico-agent/device.json)
+IFS=' ' read -r serial device_mac host_mac <<EOF
+$ids
+EOF
+exec /usr/libexec/pico-usb-ncm start "$PICO_USB_VID" "$PICO_USB_PID" "$serial" "$device_mac" "$host_mac"

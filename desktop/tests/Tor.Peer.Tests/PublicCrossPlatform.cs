@@ -115,11 +115,11 @@ internal static partial class PublicTor
         File.Move(path + ".pending", path);
     }
 
-    private static async Task<string> ReadMarkerAsync(string channel, string name, CancellationToken token)
+    private static async Task<string> ReadMarkerAsync(string channel, string name, CancellationToken token, int maximumLength = 128)
     {
         var path = Path.Combine(channel, name);
         while (!File.Exists(path)) await Task.Delay(100, token);
-        if (new FileInfo(path).Length > 128) throw new CheckFailed("Invalid coordination marker.");
+        if (new FileInfo(path).Length > maximumLength) throw new CheckFailed("Invalid coordination marker.");
         return await File.ReadAllTextAsync(path, token);
     }
 }

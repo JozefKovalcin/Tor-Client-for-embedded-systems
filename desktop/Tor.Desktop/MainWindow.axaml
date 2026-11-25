@@ -207,6 +207,18 @@
             <StackPanel IsVisible="{Binding $parent[Window].DataContext.HasOffline}"
                         DataContext="{Binding $parent[Window].DataContext.Offline}" Spacing="10">
               <view:ConnectionRoute />
+              <Border Classes="card" IsVisible="{Binding BoardMode}">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="PICO board" Classes="section" />
+                  <TextBlock Text="{Binding BootstrapText}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                  <TextBox Text="{Binding BoardCode, Mode=TwoWay}" PasswordChar="●" MaxLength="129"
+                           PlaceholderText="Code supplied with the board" AutomationProperties.Name="Board pairing code" />
+                  <Button Content="Pair board" Command="{Binding PairBoardCommand}" />
+                  <TextBlock Text="{Binding BoardPairingStatus}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+              <StackPanel IsVisible="{Binding !BoardMode}" Spacing="10">
               <Border Classes="card">
                 <StackPanel Spacing="10">
                   <TextBlock Text="Runtime" Classes="section" />
@@ -270,6 +282,7 @@
                   <TextBlock Text="{Binding RecoveryText}" Classes="muted" TextWrapping="Wrap" />
                 </StackPanel>
               </Border>
+              </StackPanel>
             </StackPanel>
           </StackPanel>
           <StackPanel IsVisible="{Binding ShowPeers}">

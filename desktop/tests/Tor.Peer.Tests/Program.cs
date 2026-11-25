@@ -12,6 +12,16 @@ using Tor.Core;
 
 try
 {
+    if (args is ["--pico-public-smoke", "--approve-public-tor", var boardProfile, var localProfile, var localPackage])
+    {
+        await PublicTor.RunPicoAsync(boardProfile, localProfile, localPackage);
+        return 0;
+    }
+    if (args is ["--pico-public-smoke", "--approve-public-tor", var warmBoard, var warmLocal, var warmPackage, var pairingMarker])
+    {
+        await PublicTor.RunPicoAsync(warmBoard, warmLocal, warmPackage, pairingMarker);
+        return 0;
+    }
     if (args is ["--offline"])
     {
         await Offline.RunAsync();

@@ -20,14 +20,19 @@ public sealed partial class App : Application
         {
             var settings = SettingsStore.ForCurrentUser();
             var bundled = Path.Combine(AppContext.BaseDirectory, "tor-runtime");
+            var args = desktop.Args ?? [];
+            bool board = args.Contains("--board") || (!args.Contains("--local") &&
+                args.Length == 0 && (File.Exists(Path.Combine(AppContext.BaseDirectory, "pico-board.mode")) ||
+                    PicoDevice.Discover().Count != 0));
+            var runtimeArgs = args.Where(arg => arg != "--board" && arg != "--local").ToArray();
             var (offline, unavailable, peerProfile, hostingIdentity, activeRuntime, canSelectRuntime) =
-                CreateOfflineService(desktop.Args ?? [], settings.Load(out _).PreferredRuntime);
+                CreateOfflineService(runtimeArgs, settings.Load(out _).PreferredRuntime, board);
             var model = new ShellViewModel(new SimulationTaskFeed(), new UiDispatcher(), settings,
                 offline, unavailable, showRealWhenUnavailable: OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
                 bundledRuntime: bundled, peerProfile: peerProfile, hostingIdentity: hostingIdentity,
                 activeRuntime: activeRuntime, hasVerifiedCustomRuntime: canSelectRuntime
                     ? () => WindowsRuntimeSelection.ForCurrentUser().ReadRuntime(bundled).IsCustom : null,
-                catalogue: OperatingSystem.IsWindows() || OperatingSystem.IsLinux()
+                catalogue: !board && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
                     ? PortableBuilds.ForApplication(AppContext.BaseDirectory) : null);
             model.PropertyChanged += (_, change) =>
             {
@@ -62,12 +67,17 @@ public sealed partial class App : Application
     }
 
     private static (IOfflineTorService? Service, string? Error, PeerProfileStore? PeerProfile, HostedOnionStore? HostingIdentity,
-        RuntimeSource? ActiveRuntime, bool CanSelectRuntime) CreateOfflineService(string[] args, RuntimeSource? preference)
+        RuntimeSource? ActiveRuntime, bool CanSelectRuntime) CreateOfflineService(string[] args, RuntimeSource? preference, bool board)
     {
         bool canSelectRuntime = false;
         try
         {
             var options = OfflineLaunchOptions.Read(args);
+            if (board)
+            {
+                var profile = new PeerProfileStore(options.PrivateDirectory);
+                return (new PicoTorService(new PicoDevice(options.PrivateDirectory, profile)), null, profile, null, null, false);
+            }
             if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
                     System.Runtime.InteropServices.Architecture.X64)
                 return (OfflineTorService.CreateLinux(options.PackageDirectory, options.PrivateDirectory), null,

@@ -1,0 +1,23 @@
+[Unit]
+Description=Tor Manager PICO agent
+Requires=pico-usb.service
+After=pico-usb.service systemd-time-wait-sync.service
+Wants=tor-pico.service systemd-time-wait-sync.service
+RequiresMountsFor=/state
+ConditionPathExists=/state/pico-agent/device.json
+
+[Service]
+User=pico-agent
+Group=pico-agent
+SupplementaryGroups=tor
+ExecStart=/usr/bin/pico-agent serve /state/pico-agent/device.json torncm0
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/state/pico-agent
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
