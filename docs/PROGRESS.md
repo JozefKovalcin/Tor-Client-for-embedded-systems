@@ -843,7 +843,8 @@ through the available hub. The PC paired with the board and retrieved
 authenticated bootstrap at 100% and its public v3 address. The candidate
 Yocto baseline and minimal images have pinned sources and a common build
 path. The physical RAM test verified exact messages and delivery ACKs in
-both directions with native Windows Tor over the public network.
-Qualification of the images, persistent state, direct USB power and native
-Ubuntu USB remains open.
+both directions with native Windows Tor over the public network. With
+only one direct USB cable supplying power, the vendor OS cold-booted and
+answered 15 of 15 Ethernet pings. Qualification of the images, persistent
+state, traffic under direct USB power and native Ubuntu USB remains open.
 [Physical results and archive hashes](../reports/pico-plug-and-play-2026-11-25/README.md)
