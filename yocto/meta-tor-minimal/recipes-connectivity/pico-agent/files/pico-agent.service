@@ -10,6 +10,7 @@ ConditionPathExists=/state/pico-agent/device.json
 User=pico-agent
 Group=pico-agent
 SupplementaryGroups=tor
+Environment=PICO_TOR_STATE=/state
 ExecStart=/usr/bin/pico-agent serve /state/pico-agent/device.json torncm0
 NoNewPrivileges=yes
 ProtectSystem=strict

@@ -1,0 +1,36 @@
+Subject: [PATCH] Permit ARM glibc time64 metadata queries in the sandbox
+
+ARM glibc uses statx for stat and fstat on time64 builds, including
+when Tor reads a newly downloaded consensus. Keep the default seccomp
+policy and match the statx flags and basic metadata mask used by libc.
+
+Upstream-Status: Pending
+
+--- a/src/lib/sandbox/sandbox.c
++++ b/src/lib/sandbox/sandbox.c
+@@ -2049,6 +2049,25 @@
+       return rc;
+     }
+ #endif
++#if defined(__arm__) && defined(__NR_statx)
++    // ARM glibc uses statx for time64 stat() and fstat(). Match the
++    // basic metadata mask and argument forms those calls use.
++    rc = seccomp_rule_add_3(ctx, SCMP_ACT_ALLOW, SCMP_SYS(statx),
++        SCMP_CMP_LOWER32_EQ(0, AT_FDCWD),
++        SCMP_A2(SCMP_CMP_EQ, AT_NO_AUTOMOUNT),
++        SCMP_A3(SCMP_CMP_EQ, STATX_BASIC_STATS));
++    if (rc == 0) {
++      rc = seccomp_rule_add_3(ctx, SCMP_ACT_ALLOW, SCMP_SYS(statx),
++          SCMP_A0(SCMP_CMP_LE, INT32_MAX),
++          SCMP_A2(SCMP_CMP_EQ, AT_NO_AUTOMOUNT | AT_EMPTY_PATH),
++          SCMP_A3(SCMP_CMP_EQ, STATX_BASIC_STATS));
++    }
++    if (rc != 0) {
++      log_err(LD_BUG,"(Sandbox) failed to add ARM statx() rules; "
++              "received libseccomp error %d", rc);
++      return rc;
++    }
++#endif
+ #if defined(__i386__) && defined(__NR_statx)
+     // On i386 with glibc 2.33+, statx may be used for time64 support.
+     // glob() in glibc 2.36+ uses statx for directory traversal.

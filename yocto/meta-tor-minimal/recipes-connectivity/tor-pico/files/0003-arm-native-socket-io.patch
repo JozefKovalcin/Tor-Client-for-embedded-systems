@@ -1,0 +1,21 @@
+Subject: [PATCH] Permit ARM direct socket I/O syscalls in the sandbox
+
+ARM hard-float glibc uses the native recv and send syscalls for connected
+sockets. A rejected recv resets SOCKS and control connections. Reuse the
+same allowance as i386 where these syscall numbers exist, alongside the
+already permitted recvfrom and sendto operations.
+
+Upstream-Status: Pending
+
+--- a/src/lib/sandbox/sandbox.c
++++ b/src/lib/sandbox/sandbox.c
+@@ -306,7 +306,8 @@
+      * These socket syscalls are not required on x86_64 and not supported with
+      * some libseccomp versions (eg: 1.0.1)
+      */
+-#if defined(__i386)
++#if defined(__i386) || (defined(__arm__) && defined(__NR_recv) && \
++                       defined(__NR_send))
+     SCMP_SYS(recv),
+     SCMP_SYS(send),
+ #endif

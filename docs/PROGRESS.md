@@ -888,3 +888,58 @@ The Windows and Linux archives and the board tests are inventoried in the
 [PICO report](../reports/pico-plug-and-play-2026-11-25/README.md). The tested
 board still boots the vendor OS from eMMC. The latest known address is
 `pico-imx6ul.local` at `192.168.68.118`.
+
+### Yocto image build and physical RAM boot trials
+
+Both Wrynose images built successfully in `build-pico-89d59516e640c704d575`
+from the pinned TechNexion 2026Q4 layers. Wic rejected a filesystem label
+on SquashFS. The fixed layout uses XZ for the read-only second partition
+and retains the ext4 `tor-state` label on the 64 MiB third partition.
+The generated U-Boot environment passes `rootfstype=squashfs` and `ro`
+for the board's eMMC root. Inspection of both WIC files verified their
+SPL, FAT boot assets, XZ format, and writable state partition.
+
+The full `baseline` WIC is 121,558,016 bytes with 101 packages. `minimal`
+is 118,719,488 bytes with 93 packages. The two read-only root images are
+25,755,648 and 22,917,120 bytes. The excluded packages comprise the
+network diagnostics and optional GeoIP data. Both profiles share the
+headless BSP configuration. Size was measured on the built artifacts.
+Physical RAM and performance comparison is pending.
+
+On the vendor kernel, the ARM Tor runtime with the private time64 futex
+fix reached 40% with `Sandbox 1`. A subsequent trace reproduced glibc
+`statx` rejection for basic metadata including the downloaded consensus.
+The ARM-only fix matches the observed arguments for basic time64 metadata.
+The rebuilt runtime installed its seccomp filter and reached 100% on the
+physical board in 36 seconds. The following SOCKS request was reset and
+remains a failed test for that run. Report and full test results must keep
+the previous failures visible.
+
+The first `kexec` trial stopped at the kernel transition. A cold restart
+returned the vendor kernel and ext4 from `/dev/mmcblk0p2`. U-Boot reached
+the new kernel using the verified PICO-PI QCA DTB and a one-time TFTP boot.
+The first RAM init failed because the probe omitted the ELF interpreter
+path. This failure was in the temporary boot harness. The WIC artifacts
+were never written to eMMC. [Image details and evidence](../reports/pico-plug-and-play-2026-11-25/README.md)
+
+The corrected RAM harness booted Wrynose with the exact minimal WIC root
+and state partitions mounted as read-only SquashFS and writable ext4.
+The vendor networkd rule had higher priority than the product rule. The
+earlier FEC rule restored DHCP, Ethernet routing and synchronized time.
+Tor also refused a symlink as `DataDirectory`. The image now uses distinct
+direct paths for the private cache and Onion Service. A RAM-only bind
+configuration verified the directory modes after Tor created its keys.
+The public `hostname` was group readable. The private key stayed `0600`.
+
+The physical Tor process reached 100% with seccomp active and Windows
+paired over USB CDC-NCM. The local control and SOCKS sessions then failed.
+A minimal probe as `pico-agent` reproduced both failures. A trace of
+failed calls showed `recv(..., 0) = EPERM` on ARM hard-float. The follow-up
+patch uses the existing allowance for i386 where ARM has native `recv`
+and `send`. The images with this patch and the Ethernet and state fixes
+must pass another physical test. The headless kernel disables Wi-Fi,
+Bluetooth, audio, graphics and media drivers.
+
+The Windows project suite ran 199 tests, with 10 platform skips and exit
+status 0. The initial restricted invocation had permission failures.
+The successful repeat used the existing SDK and normal temporary paths.

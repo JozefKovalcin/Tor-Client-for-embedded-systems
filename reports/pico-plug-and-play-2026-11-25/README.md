@@ -105,3 +105,60 @@ Po pokračovaní najprv prečítať živý log. Na obnovenie z aktuálneho commi
 slúži `bash scripts/build_pico_yocto.sh /home/torbuild/pico-wrynose-b83d512`
 pod účtom `torbuild` v Ubuntu. Build používa spoločnú cache a kontroluje
 pripnuté vstupy pred výberom výstupného adresára.
+
+## Wrynose obrazy a skúšobný boot — 26. 11. 2026
+
+BitBake dokončil všetkých 3 875 úloh v natívnom adresári WSL
+`build-pico-89d59516e640c704d575`. Log `pico-image-build-statx.log` a
+výstupy v `build/pico-firmware-yocto-89d59516` obsahujú manifesty,
+SBOM, obrazy aj kontrolné súčty. Pri prvom pokuse o balenie Wic odmietol
+label pre SquashFS. Opravené obrazy majú SPL na offsete 1 KiB, prvý FAT
+oddiel so `zImage`, `uEnv.txt`, `u-boot-dtb.img` a `imx6ul-pico-pi-qca.dtb`,
+druhý read-only SquashFS/XZ a tretí ext4 `tor-state` s kapacitou 64 MiB.
+
+| Obraz | WIC v bajtoch | SquashFS/XZ v bajtoch | Balíky |
+| --- | ---: | ---: | ---: |
+| `baseline` | 121 558 016 | 25 755 648 | 101 |
+| `minimal` | 118 719 488 | 22 917 120 | 93 |
+
+SHA-256 WIC `baseline` je `3cfbf4c7b8d19ec697a367f31874b10b737151d2d4b01a5b526311e4d55470aa`.
+SHA-256 WIC `minimal` je `141cb8cd7c480f589c9fc5cd025311118d1576deca4bebdfc20f23bb22c994e8`.
+Rozdiel inventára tvorí `ethtool`, `iputils` s jeho piatimi nástrojovými
+balíkmi a `tor-pico-geoip`. Oba obrazy používajú headless konfiguráciu.
+
+Na fyzickej PICO s vendor jadrom prešla inštalácia seccomp filtra a
+verejný bootstrap 100 % v 36 s. `statx` povolili dva tvary čítania
+základných metadát používané ARM glibc. Prvý SOCKS5 test po tomto
+bootstrape zlyhal resetom spojenia. Kvalifikácia online sady a výkonu
+sa tým neuzavrela.
+
+Pokus o `kexec` skončil pred výpisom nového jadra. Po obnove napájania
+sa pôvodný systém vrátil z `/dev/mmcblk0p2`. Vendor U-Boot rozpoznal
+USB zariadenie, ale neposkytol rozhranie úložiska na čítanie FAT.
+Pri dočasnej konfigurácii `eth1addr` fungoval TFTP. U-Boot spustil
+jadro 6.18.37 a správne DTB. Prvý initramfs postrádal dynamický loader
+na očakávanej ceste a bol opravený v izolovanej skúšobnej kópii.
+Sériové logy sú `ram-boot-serial.log`, `ram-boot-usb-serial.log` a
+`ram-boot-tftp-serial.log`. Zápis obrazu do eMMC sa nevykonal.
+
+Po doplnení všetkých knižníc BusyBoxu prešiel skúšobný štart až do
+Wrynose používateľského systému. `/dev/loop0` bol read-only SquashFS
+vyňatý z presného minimal WIC. `/dev/loop1` bol zapisovateľný ext4 stav
+vyňatý z toho istého WIC. Na fyzickej doske sa ukázali dve chyby obrazu.
+Predvolené pravidlo networkd označilo `eth0` za nespravované. Tor odmietol
+symbolický odkaz `/var/lib/tor` ako súkromný dátový adresár. Po dočasných
+opravách v RAM prešli DHCP, predvolená trasa, synchronizácia času a Tor
+bootstrap na 100 %. V /proc bol doložený seccomp filter a Windows sa
+spároval s agentom cez CDC-NCM. Tor vytvoril `hostname` s režimom `0640`
+a ponechal súkromný Onion Service kľúč s režimom `0600` na doske.
+
+CLI počas tejto skúšky vedelo prečítať verejnú `.onion` adresu, ale
+zobrazilo čakanie na bootstrap. Samostatná sonda pod skupinami agenta
+reprodukovala neúspešný SAFECOOKIE aj reset SOCKS. `strace` doložil
+odmietnuté `recv` na ARM. Oprava rozšírila existujúce i386 pravidlo aj na
+ARM s podporou natívnych `recv` a `send`. Test úplnej komunikácie po tejto
+oprave a meranie oboch finálnych obrazov zostávajú otvorené.
+
+Evidencia je v `build/pico-firmware-yocto-89d59516` vrátane
+`ram-boot-tftp-v3-serial.log`, `ram-network-probe.log`,
+`ram-tor-prod-service-state-fixed.log` a `ram-control-syscall.log`.

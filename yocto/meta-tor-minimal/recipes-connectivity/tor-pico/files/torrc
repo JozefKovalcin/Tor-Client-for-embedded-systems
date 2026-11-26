@@ -3,7 +3,7 @@ ClientOnly 1
 SafeLogging 1
 Sandbox 1
 Log notice stdout
-DataDirectory /var/lib/tor
+DataDirectory /state/tor
 SocksPort 127.0.0.1:19050
 ControlPort 0
 ControlSocket /run/tor-pico/control
@@ -11,6 +11,6 @@ ControlSocketsGroupWritable 1
 CookieAuthentication 1
 CookieAuthFile /run/tor-pico/control.cookie
 CookieAuthFileGroupReadable 1
-HiddenServiceDir /var/lib/tor/pico-onion
+HiddenServiceDir /state/pico-onion
 HiddenServiceDirGroupReadable 1
 HiddenServicePort 80 127.0.0.1:17681

@@ -15,7 +15,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=-/state/tor /run/tor-pico
+ReadWritePaths=-/state/tor -/state/pico-onion /run/tor-pico
 Restart=on-failure
 RestartSec=5
 
