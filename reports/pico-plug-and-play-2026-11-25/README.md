@@ -79,3 +79,8 @@ pre oba ciele. Ide o dry run, kompilácia obrazov musí dobehnúť samostatne.
 Na existujúcom boot oddiele má doska `imx6ul-pico-pi-qca.dtb` a
 `baseboard=pi`. Recept na nový `uEnv.txt` vyžadoval explicitné prázdne
 `DISPLAY_INFO` aj pri headless obraze.
+Po tejto úprave prešlo generovanie `uEnv.txt` aj kompilácia U-Bootu.
+Konfigurácia zostaveného jadra má zapnuté SquashFS, XZ a CDC-NCM.
+Ďalší build zastavilo balenie voliteľného `expect`. Produkčné obrazy
+nepridávajú Yocto ptest závislosti. Projektové online kontroly ostávajú
+samostatnou povinnou podmienkou.

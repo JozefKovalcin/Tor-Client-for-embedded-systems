@@ -54,7 +54,7 @@ ALT_FDTNAME = "imx6ul-pico-pi-qca"
 KERNEL_DEVICETREE = "nxp/imx/imx6ul-pico-pi-qca.dtb"
 PREFERRED_PROVIDER_virtual/kernel = "linux-tn-imx"
 PREFERRED_PROVIDER_virtual/bootloader = "u-boot-tn-imx"
-DISTRO_FEATURES:remove = "alsa bluetooth wifi wayland x11 opengl pulseaudio"
+DISTRO_FEATURES:remove = "alsa bluetooth wifi wayland x11 opengl pulseaudio ptest"
 MACHINE_FEATURES:remove = "wifi bluetooth nxpwifi-all-sdio"
 # Keep the MX6 SDMA firmware from linux-firmware and omit e-paper support.
 MACHINE_FIRMWARE:remove = "firmware-imx-epdc firmware-imx-sdma-imx6q"
