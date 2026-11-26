@@ -8,6 +8,7 @@
 | Záťaž, suspend a prebudenie | BLOCKED | Krátka súbežná prevádzka prešla. Výkonnostné limity a suspend/resume ostávajú otvorené. |
 | Agent a Manager | PASS | Go agent prešiel `go test -race` a ARMv7 buildom. PC sa fyzicky spároval po pripnutí TLS certifikátu. Opätovné pripojenie cez USB prečítalo 100 % bootstrap a verejnú v3 adresu cez agenta. |
 | Tor sandbox na dodávateľskom Linuxe | FAIL | Archivovaný ARM musl Tor pri `Sandbox 1` skončil pri vytváraní pracovných vlákien. Pre oddelený transportný test sa použil dočasný RAM beh s `Sandbox 0`. Obrazy Yocto naďalej požadujú `Sandbox 1`. |
+| Sandbox nového ARM Toru | FAIL | Pri pôvodnej politike `Sandbox 1` strace zachytil úspešné nasadenie seccomp a následný `EPERM` pri `futex_time64(FUTEX_WAIT_BITSET_PRIVATE, …)`. glibc 2.43 preto ukončil proces pred verejným bootstrapom. Úzka oprava povoľuje iba súkromné bitset čakanie s podporovanými hodinami. Fyzická skúška opravenej binárky ešte musí prejsť. |
 | Doska ↔ lokálny Tor, dočasný RAM test | PASS | Fyzická PICO a samostatná inštancia natívneho Toru na Windows sa spojili cez verejný v3 Onion Service. Test overil odtlačky Peers, presný text a potvrdenia doručenia v oboch smeroch. Predchádzajúce pokusy skončili SOCKS odmietnutím alebo časovým limitom. Opakované doručenie po výpadku, GUI a trvalý stav na novom obraze ostávajú otvorené. |
 | Predkompilovaný Manager a CLI | PASS | Archívy Windows 11 x64 a Linux x64 obsahujú .NET runtime, GUI a CLI. CLI prešlo spustením z každého archívu na Windows a Ubuntu vo WSL. `device status` z Windows archívu prečítal z fyzickej dosky 100 % bootstrap a v3 adresu. Natívne Ubuntu USB nebolo dostupné. |
 | Windows GUI a doručenie správy | PASS | Finálny balík sa otvoril v režime dosky, zobrazil 100 % bootstrap z fyzickej PICO a odoslal skúšobnú správu cez Peers. Lokálny Windows Tor príjemcu overil presný text. V GUI sa po jeho ACK zobrazilo `Acknowledged`. Prvý pokus skončil s čakajúcou správou, keď vypršal čas dočasnej relácie. |
@@ -15,6 +16,7 @@
 | Druhá doska | Mimo rozsahu | Používateľ zúžil akceptáciu na jednu PICO a kompatibilný lokálny Tor. |
 | Fyzický eMMC obraz, porovnanie a deväť online skúšok | BLOCKED | Vyžaduje hotové obrazy, overený boot, obnovu a fyzické testy. Veľkosť obrazov, RAM, latencia a priepustnosť produktu sú `null`. |
 | Deväť kontrol na existujúcom Linuxe z RAM | FAIL | V oboch pokusoch prešli `security_config`, `tor_config`, `tor_startup` a `socks5`. `public_bootstrap` pri súbežnom štarte dvoch Tor procesov skončil časovým limitom spojenia s lokálnym control portom. `onion_v3`, `two_node`, `bidirectional_integrity` a `reconnection` boli BLOCKED. |
+| Deväť kontrol nového Yocto ARM runtime z RAM | FAIL | Na pôvodnom jadre prešli rovnaké štyri kontroly. Oba procesy dosiahli 30 % bootstrap, potom vypršal limit lokálneho control portu. Štyri závislé kontroly boli BLOCKED. |
 | Deväť kontrol referenčného Windows Toru | PASS | Nezmenená online súprava prešla všetkými deviatimi kontrolami vrátane obojstrannej integrity prenosu, reštartu a opätovného spojenia s rovnakou v3 identitou. |
 
 V skúške sa používal identifikátor `1209:0001`, ktorý je určený výlučne
@@ -87,3 +89,4 @@ nepridávajú Yocto ptest závislosti. Projektové online kontroly ostávajú
 samostatnou povinnou podmienkou.
 Tor pre ARM prešiel konfiguráciou aj kompiláciou. Viditeľný QA problém s
 GeoIP súbormi rieši samostatný balík, ktorý sa pridáva iba do `baseline`.
+Go agent sa stripuje v štandardnom kroku balenia BitBake.

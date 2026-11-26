@@ -16,7 +16,7 @@ SYSTEMD_SERVICE:${PN} = "pico-agent.service pico-usb.service"
 do_compile () {
     export GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
     export GOCACHE="${B}/go-cache"
-    go build -trimpath -ldflags="-s -w -buildid=" -o "${B}/pico-agent" .
+    go build -trimpath -ldflags="-buildid=" -o "${B}/pico-agent" .
 }
 
 do_install () {

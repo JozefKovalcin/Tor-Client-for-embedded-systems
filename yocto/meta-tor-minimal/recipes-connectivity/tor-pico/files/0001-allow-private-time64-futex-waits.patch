@@ -1,0 +1,31 @@
+Subject: [PATCH] Allow private time64 futex waits on 32-bit Linux
+
+On ARM hard-float, glibc uses futex_time64 for timed condition-variable
+waits. Tor's sandbox returns EPERM, which glibc treats as a fatal error.
+Allow the private bitset wait operation for both supported clock flags.
+
+Upstream-Status: Pending
+
+--- a/src/lib/sandbox/sandbox.c
++++ b/src/lib/sandbox/sandbox.c
+@@ -1432,7 +1432,20 @@
+   rc = seccomp_rule_add_1(ctx, SCMP_ACT_ALLOW, SCMP_SYS(futex),
+       SCMP_CMP(1, SCMP_CMP_EQ, FUTEX_WAIT_PRIVATE));
+   if (rc)
+     return rc;
++
++#ifdef __NR_futex_time64
++  rc = seccomp_rule_add_1(ctx, SCMP_ACT_ALLOW, SCMP_SYS(futex_time64),
++      SCMP_CMP(1, SCMP_CMP_EQ, FUTEX_WAIT_BITSET_PRIVATE));
++  if (rc)
++    return rc;
++
++  rc = seccomp_rule_add_1(ctx, SCMP_ACT_ALLOW, SCMP_SYS(futex_time64),
++      SCMP_CMP(1, SCMP_CMP_EQ,
++          FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME));
++  if (rc)
++    return rc;
++#endif
+
+   return 0;
+ }
