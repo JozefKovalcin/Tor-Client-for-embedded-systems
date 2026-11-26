@@ -868,3 +868,23 @@ The refreshed Windows archive opened in Board mode and showed the Peers
 page on the physical PC. The refreshed Linux CLI started under Ubuntu WSL.
 The refreshed Windows GUI also showed `Acknowledged` for exact text sent
 through the direct USB cable and the board's Tor to the native receiver.
+
+### Checkpoint before the session limit
+
+The handoff remains on `codex/pico-plug-and-play`. The latest full BitBake
+run reached task 2590 of 3875 in Ubuntu WSL. Its log is
+`/home/torbuild/pico-wrynose-b83d512/pico-image-build.log` and its output
+directory is `build-pico-385dbd181904fc3cd0be` under that BSP directory.
+Check the live process and the log before restarting the build.
+
+The new ARM Tor binary on the vendor kernel aborted under `Sandbox 1`
+after seccomp returned `EPERM` for a private `futex_time64` wait. The local
+patch expands only the two private timed wait variants and applies to the
+pinned source without fuzz. The active stage used the same rule change
+with a different diff context. Physical verification of the patched
+runtime and a successful build of both WIC images remain pending.
+
+The Windows and Linux archives and the board tests are inventoried in the
+[PICO report](../reports/pico-plug-and-play-2026-11-25/README.md). The tested
+board still boots the vendor OS from eMMC. The latest known address is
+`pico-imx6ul.local` at `192.168.68.118`.

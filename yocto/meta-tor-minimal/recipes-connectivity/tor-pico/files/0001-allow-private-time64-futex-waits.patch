@@ -8,7 +8,9 @@ Upstream-Status: Pending
 
 --- a/src/lib/sandbox/sandbox.c
 +++ b/src/lib/sandbox/sandbox.c
-@@ -1432,7 +1432,20 @@
+@@ -1430,12 +1430,25 @@
+     return rc;
+
    rc = seccomp_rule_add_1(ctx, SCMP_ACT_ALLOW, SCMP_SYS(futex),
        SCMP_CMP(1, SCMP_CMP_EQ, FUTEX_WAIT_PRIVATE));
    if (rc)
@@ -29,3 +31,6 @@ Upstream-Status: Pending
 
    return 0;
  }
+
+ /**
+  * Function responsible for setting up the mremap syscall for

@@ -90,3 +90,18 @@ samostatnou povinnou podmienkou.
 Tor pre ARM prešiel konfiguráciou aj kompiláciou. Viditeľný QA problém s
 GeoIP súbormi rieši samostatný balík, ktorý sa pridáva iba do `baseline`.
 Go agent sa stripuje v štandardnom kroku balenia BitBake.
+
+## Odovzdanie pred limitom relácie
+
+| Položka | Posledný uložený stav |
+| --- | --- |
+| Windows archív | `build/pico-release-win-x64-final/TorManager-PICO-win-x64.zip` v hlavnom pracovnom adresári. |
+| Linux archív | `build/pico-release-linux-x64-final/TorManager-PICO-linux-x64.tar.gz` v hlavnom pracovnom adresári. |
+| Aktívny BitBake | Ubuntu WSL, `/home/torbuild/pico-wrynose-b83d512`. Log `pico-image-build.log`, výstup `build-pico-385dbd181904fc3cd0be`. Posledná kontrola 2590 / 3875, proces bežal, WIC ešte nebol dostupný. |
+| Sandbox | Pri predchádzajúcej binárke je doložený `EPERM` pre súkromné `futex_time64` čakanie. Oprava sedí na pripnutý zdroj bez fuzz a čaká na fyzický RAM test. |
+| Fyzická kvalifikácia | Priamy USB-C a Windows GUI/CLI fungovali s dočasným Torom z RAM. Otvorené sú bezpečný boot a obnova, eMMC stav, úplná produktová online sada, výkonnostné porovnanie a natívne Ubuntu USB. |
+
+Po pokračovaní najprv prečítať živý log. Na obnovenie z aktuálneho commitu
+slúži `bash scripts/build_pico_yocto.sh /home/torbuild/pico-wrynose-b83d512`
+pod účtom `torbuild` v Ubuntu. Build používa spoločnú cache a kontroluje
+pripnuté vstupy pred výberom výstupného adresára.
