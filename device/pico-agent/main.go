@@ -15,24 +15,24 @@ import (
 )
 
 const (
-	address = "fe80::70:6f:1"
-	port = 17443
+	address      = "fe80::70:6f:1"
+	port         = 17443
 	onionBackend = "127.0.0.1:17681"
 )
 
 type agent struct {
-	device *deviceState
-	hostname string
+	device        *deviceState
+	hostname      string
 	controlSocket string
-	cookiePath string
-	socks string
-	incoming chan net.Conn
+	cookiePath    string
+	socks         string
+	incoming      chan net.Conn
 }
 
 type status struct {
-	Onion string `json:"onion,omitempty"`
-	Bootstrap *int `json:"bootstrap"`
-	Ethernet bool `json:"ethernet"`
+	Onion     string `json:"onion,omitempty"`
+	Bootstrap *int   `json:"bootstrap"`
+	Ethernet  bool   `json:"ethernet"`
 }
 
 func readLine(reader *bufio.Reader) (string, error) {

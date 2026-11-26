@@ -62,7 +62,8 @@ interface=$(cat "$root/functions/ncm.usb0/ifname")
 case "$interface" in torncm[0-9]*) ;; *) exit 1 ;; esac
 printf '0\n' >"/proc/sys/net/ipv6/conf/$interface/accept_ra"
 printf '0\n' >"/proc/sys/net/ipv6/conf/$interface/autoconf"
-ip -6 addr replace "$address" dev "$interface"
 ip link set "$interface" up
+# This isolated USB point-to-point link reserves the device's fixed address.
+ip -6 addr replace "$address" dev "$interface" nodad
 trap - EXIT HUP INT TERM
 printf '%s\n' "$interface"

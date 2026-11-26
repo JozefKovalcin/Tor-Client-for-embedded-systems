@@ -102,7 +102,7 @@ func TestPairingAndBoardStatus(t *testing.T) {
 }
 
 func TestReadLineIsBounded(t *testing.T) {
-	for _, input := range []string{strings.Repeat("x", 1024)+"\n", "STATUS", "STATUS\r\n", "x\x00\n"} {
+	for _, input := range []string{strings.Repeat("x", 1024) + "\n", "STATUS", "STATUS\r\n", "x\x00\n"} {
 		if _, err := readLine(bufio.NewReaderSize(strings.NewReader(input), 256)); err == nil {
 			t.Fatalf("accepted invalid line of %d bytes", len(input))
 		}

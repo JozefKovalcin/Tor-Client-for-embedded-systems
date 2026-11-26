@@ -31,7 +31,7 @@ type credentials struct {
 }
 
 type deviceState struct {
-	mu sync.Mutex
+	mu   sync.Mutex
 	path string
 	data credentials
 	cert tls.Certificate
@@ -69,7 +69,7 @@ func issueCertificate(name string, server bool) (tls.Certificate, credentials, e
 	}
 	data := credentials{
 		Certificate: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
-		Key: pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}),
+		Key:         pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}),
 	}
 	cert, err := tls.X509KeyPair(data.Certificate, data.Key)
 	return cert, data, err
@@ -88,7 +88,7 @@ func provision(path string) (*deviceState, string, error) {
 	if err := saveCredentials(path, data, false); err != nil {
 		return nil, "", err
 	}
-	return &deviceState{path: path, data: data, cert: cert}, digest(cert.Certificate[0])+"."+hex.EncodeToString(secret[:]), nil
+	return &deviceState{path: path, data: data, cert: cert}, digest(cert.Certificate[0]) + "." + hex.EncodeToString(secret[:]), nil
 }
 
 func loadCredentials(path string) (*deviceState, error) {

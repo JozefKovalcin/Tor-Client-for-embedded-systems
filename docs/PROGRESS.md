@@ -848,3 +848,17 @@ only one direct USB cable supplying power, the vendor OS cold-booted and
 answered 15 of 15 Ethernet pings. Qualification of the images, persistent
 state, traffic under direct USB power and native Ubuntu USB remains open.
 [Physical results and archive hashes](../reports/pico-plug-and-play-2026-11-25/README.md)
+
+On 2026-11-26, `pico-imx6ul.local` resolved to `192.168.68.118` after the
+PC reboot and Ethernet reconnect. Its MAC matched the previous direct-power
+test and it answered 8 of 8 pings. The Ethernet address can change without
+changing the board's USB pairing identity. The Yocto build resumed with
+vendor WLAN/ConnMan excluded and SDMA retained through linux-firmware.
+
+With the direct cable still supplying power, the corrected NCM startup
+also passed USB IPv6 alongside Ethernet, authenticated WAN bootstrap status
+in the packaged CLI, and exact text and delivery ACKs in both directions
+against native Windows Tor. Restarting the temporary Tor process retained
+the same onion address. The default route and DNS on the existing Windows
+interface matched the pre-test state. Windows assigned only local routes
+and its automatic site-local DNS entries to the new USB interface.

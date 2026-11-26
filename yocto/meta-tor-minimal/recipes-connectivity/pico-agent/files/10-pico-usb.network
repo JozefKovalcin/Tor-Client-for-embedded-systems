@@ -2,10 +2,4 @@
 Name=torncm*
 
 [Link]
-RequiredForOnline=no
-
-[Network]
-LinkLocalAddressing=ipv6
-DHCP=no
-IPv6AcceptRA=no
-IPv6SendRA=no
+Unmanaged=yes
