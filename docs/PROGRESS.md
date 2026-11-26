@@ -975,3 +975,11 @@ on `/tmp`. The image's `/state` was not implicated by this laboratory
 storage failure. The next firmware build uses `build-pico-34eaa73c3c771e65879c`
 and `pico-image-build-without-wlan.log`. Its Kconfig has WLAN and wireless
 disabled with CDC-NCM, SquashFS and seccomp retained.
+
+The no-WLAN build completed all 3,875 tasks. Both WIC files were checked
+at their SPL and partition offsets and copied with their manifest, SBOM
+and SHA-256 to `build/pico-firmware-yocto-34eaa73c`. The exact bytes for
+baseline and minimal are 118,577,152 and 115,738,624. The isolated physical
+benchmark runner uses `/tmp`, which measured 250,380 KiB of scratch
+capacity against the 100,152 KiB `/run` used by the interrupted retry.
+Both RAM boot payloads use the exact respective WIC partitions.

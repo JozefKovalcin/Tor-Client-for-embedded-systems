@@ -193,3 +193,18 @@ proces A dosiahol 100 %. Proces B ohlásil `ENOSPC` pri zápise konsenzu
 do `/run`, kde bol rozbalený aj testovací Python. Ďalšie porovnanie
 použije rovnakú samostatnú kapacitu pre testový stav mimo zväzku `/run`.
 Logy oboch pokusov sú v `build/pico-firmware-yocto-8fe2acda`.
+
+## Kandidáti bez WLAN
+
+Výstup `build-pico-34eaa73c3c771e65879c` odstránil WLAN, ktorý
+predtým zapínal bezdrôtovú vrstvu jadra. Oba WIC prešli kontrolou SPL,
+konfigurácie bootu, SquashFS/XZ a oddielu `tor-state`. Výstupný lokálny
+adresár `build/pico-firmware-yocto-34eaa73c` obsahuje manifesty, SBOM
+a `SHA256SUMS`. Pri porovnávacích skúškach majú oba obrazy rovnaké
+podmienky a samostatný dočasný `/tmp` stav. Produkčné eMMC zostáva
+predmetom vlastnej akceptačnej skúšky.
+
+| Obraz | WIC v bajtoch | SHA-256 WIC |
+| --- | ---: | --- |
+| `baseline` | 118 577 152 | `9e2e2c1f575eb780723da1bb690fe18efeeb601d54f9cfbb253dba07063207fa` |
+| `minimal` | 115 738 624 | `b3adb15ce4eb033dd239a91ac1c06ab476980ac658e7d990f61fb0c7b3690c1d` |
