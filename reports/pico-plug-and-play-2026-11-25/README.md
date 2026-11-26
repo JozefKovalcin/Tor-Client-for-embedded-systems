@@ -10,6 +10,7 @@
 | Tor sandbox na dodávateľskom Linuxe | FAIL | Archivovaný ARM musl Tor pri `Sandbox 1` skončil pri vytváraní pracovných vlákien. Pre oddelený transportný test sa použil dočasný RAM beh s `Sandbox 0`. Obrazy Yocto naďalej požadujú `Sandbox 1`. |
 | Doska ↔ lokálny Tor, dočasný RAM test | PASS | Fyzická PICO a samostatná inštancia natívneho Toru na Windows sa spojili cez verejný v3 Onion Service. Test overil odtlačky Peers, presný text a potvrdenia doručenia v oboch smeroch. Predchádzajúce pokusy skončili SOCKS odmietnutím alebo časovým limitom. Opakované doručenie po výpadku, GUI a trvalý stav na novom obraze ostávajú otvorené. |
 | Predkompilovaný Manager a CLI | PASS | Archívy Windows 11 x64 a Linux x64 obsahujú .NET runtime, GUI a CLI. CLI prešlo spustením z každého archívu na Windows a Ubuntu vo WSL. `device status` z Windows archívu prečítal z fyzickej dosky 100 % bootstrap a v3 adresu. Natívne Ubuntu USB nebolo dostupné. |
+| Spustenie Windows GUI a stránka Peers | PASS | Zostavený Manager sa otvoril priamo v režime dosky. Overilo sa zobrazenie párovania a navigácia k Peers. Živá výmena správ cez grafické rozhranie sa v tomto teste nespúšťala. |
 | Projektová kontrola | PASS | `python scripts/check.py` na Windows vykonal 199 testov vrátane 10 preskočených. `python3 scripts/check_buildroot.py` v Ubuntu WSL načítal všetkých 15 konfigurácií a skončil s kódom 0. Hostiteľské zostavenia GUI a CLI boli bez varovaní a chýb. |
 | Druhá doska | Mimo rozsahu | Používateľ zúžil akceptáciu na jednu PICO a kompatibilný lokálny Tor. |
 | Fyzický eMMC obraz, porovnanie a deväť online skúšok | BLOCKED | Vyžaduje hotové obrazy, overený boot, obnovu a fyzické testy. Veľkosť obrazov, RAM, latencia a priepustnosť produktu sú `null`. |
@@ -24,8 +25,12 @@ na súkromné testovanie. Prenositeľný obraz vyžaduje oprávnený VID/PID.
 
 | Archív | Bajty | SHA-256 |
 | --- | ---: | --- |
-| `TorManager-PICO-win-x64.zip` | 78 431 061 | `97509ccfb09c8f85f87e23084e0bdc1d9b3510739dfeeedba37e4fc54cc4e1d2` |
-| `TorManager-PICO-linux-x64.tar.gz` | 46 083 331 | `6ab2b95a0bcbc8d1a8d60c98273a859c61e4cd7c8f55e7cbe3de7b1a933821a6` |
+| `TorManager-PICO-win-x64.zip` | 78 431 113 | `f3bb40e3219dff40af1290594531a9a99d355812847be6bd64db3098b9072415` |
+| `TorManager-PICO-linux-x64.tar.gz` | 46 083 366 | `20b551602095cdd15aa010691c1db148fcba7c98317598f0f34bb2789600305b` |
+
+Archívy po úprave GUI majú overených 292 položiek pre Windows a 290 pre
+Linux vrátane inventára SHA-256. Fyzický test CLI prebehol pred touto
+úpravou GUI na Windows archíve `97509ccf…c4e1d2`.
 
 ## Vstupy Yocto
 

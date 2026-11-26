@@ -554,7 +554,7 @@
         </Border>
       </Grid>
     </Border>
-    <Border Grid.Column="1" Background="{DynamicResource WorkspaceCard}"
+    <Border Grid.Column="1" Background="{DynamicResource WorkspaceCard}" IsVisible="{Binding !IsBoard}"
             BorderBrush="{DynamicResource WorkspaceBorder}" BorderThickness="0,0,0,1" Padding="24,12">
       <StackPanel Spacing="8">
         <WrapPanel>

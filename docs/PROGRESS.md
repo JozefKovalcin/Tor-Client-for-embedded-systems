@@ -864,3 +864,5 @@ interface matched the pre-test state. Windows assigned only local routes
 and its automatic site-local DNS entries to the new USB interface.
 The packaged Windows CLI added a contact and sent exact text through
 the PICO Tor client. It reported delivery after the native receiver's ACK.
+The refreshed Windows archive opened in Board mode and showed the Peers
+page on the physical PC. The refreshed Linux CLI started under Ubuntu WSL.

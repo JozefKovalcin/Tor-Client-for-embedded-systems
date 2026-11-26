@@ -117,7 +117,9 @@ internal sealed class ShellViewModel : ObservableModel, IDisposable, IAsyncDispo
     }
     public string Theme { get => _theme; set { if (Themes.Contains(value)) Set(ref _theme, value); } }
     public bool AnimateSimulation { get => _animateSimulation; set => Set(ref _animateSimulation, value); }
-    public string ModeDescription => _closeNotice ?? (IsDeveloper
+    public string ModeDescription => _closeNotice ?? (IsBoard
+        ? "Tor starts automatically on the PICO."
+        : IsDeveloper
         ? "Developer actions use verified local inputs and require explicit requests."
         : IsDemo && !HasOffline && HasOfflineUnavailableReason
         ? OfflineUnavailableReason! : IsDemo ? SelectedMode switch

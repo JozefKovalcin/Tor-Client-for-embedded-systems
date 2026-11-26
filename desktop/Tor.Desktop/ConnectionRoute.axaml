@@ -42,7 +42,7 @@
                      IsVisible="{Binding ShowBootstrapProgress}" IsIndeterminate="{Binding BootstrapIndeterminate}"
                      AutomationProperties.Name="Tor bootstrap" />
       </StackPanel>
-      <WrapPanel>
+      <WrapPanel IsVisible="{Binding !BoardMode}">
         <Button Classes="primary" Command="{Binding StartCommand}" Margin="0,0,8,4"
                 AutomationProperties.Name="Start Tor">
           <StackPanel Classes="action-label"><PathIcon Data="{StaticResource IconPlay}" /><TextBlock Text="Start Tor" /></StackPanel>
