@@ -162,3 +162,34 @@ oprave a meranie oboch finálnych obrazov zostávajú otvorené.
 Evidencia je v `build/pico-firmware-yocto-89d59516` vrátane
 `ram-boot-tftp-v3-serial.log`, `ram-network-probe.log`,
 `ram-tor-prod-service-state-fixed.log` a `ram-control-syscall.log`.
+
+## Fyzický prenos po oprave ARM soketov
+
+`build-pico-8fe2acdac433733f042b` vytvoril nový baseline aj minimal.
+Presný minimal WIC nabehol z RAM s produkčnými nastaveniami. DHCP,
+Ethernet a synchronizácia času prešli. Cez USB CDC-NCM sa Windows
+spároval a prečítal 100 % z lokálneho SAFECOOKIE rozhrania Toru.
+Dvojica fyzická PICO a natívny Windows Tor preniesla presný text a ACK
+v oboch smeroch. Predkompilované CLI pridalo kontakt a prijalo ACK
+po doručení vlastného testovacieho textu. Reštart služby zmenil PID
+Tor procesu a zachoval kontrolný súčet verejného onion hostname.
+
+| Obraz | WIC v bajtoch | SHA-256 WIC |
+| --- | ---: | --- |
+| `baseline` | 119 237 632 | `c324be192ec900a566b207776e33eefe0dcee9c8008442c8f8f9667f72e0eb45` |
+| `minimal` | 116 399 104 | `3d3a2ddc8ff20423e58580e8ce77cbeafe497e5e09fc0991b1461befc67f151f` |
+
+Sériový log a dôkazy prenosu sú v `build/pico-firmware-yocto-8fe2acda`
+vrátane adresára `validation-minimal-peers-repeat`. Zatiaľ ide o skúšku
+cez hub so sériovou konzolou a dočasným testovacím identifikátorom USB.
+Fyzický priamy Windows USB test bol vykonaný aj skôr na vendor systéme.
+Úplná kvalifikácia čistých hostiteľských systémov a trvalého eMMC
+štartu zostáva otvorená.
+
+Prvá fyzická deväťtestová sada dala štyri PASS, FAIL na čítaní stavu
+pri verejnom bootstrape a štyri BLOCKED. Opakované čítanie zachováva
+celkový limit aj autentifikáciu oboch Tor procesov. V opakovanej skúške
+proces A dosiahol 100 %. Proces B ohlásil `ENOSPC` pri zápise konsenzu
+do `/run`, kde bol rozbalený aj testovací Python. Ďalšie porovnanie
+použije rovnakú samostatnú kapacitu pre testový stav mimo zväzku `/run`.
+Logy oboch pokusov sú v `build/pico-firmware-yocto-8fe2acda`.

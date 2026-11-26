@@ -150,14 +150,19 @@ class Node:
     def bootstrap(self):
         if self.process.poll() is not None:
             raise AssertionError(self.name + " exited during bootstrap")
-        with contextlib.closing(Control(self.control)) as ctl:
-            ctl.authenticate(self.data / "control_auth_cookie")
-            answer = ctl.command("GETINFO status/bootstrap-phase")
-            progress = re.search(r"PROGRESS=(\d+)", answer)
-            if progress and progress.group(1) != self.last_bootstrap:
-                self.last_bootstrap = progress.group(1)
-                print(f"BOOTSTRAP {self.name}: {self.last_bootstrap}%", flush=True)
-            return "PROGRESS=100" in answer
+        try:
+            with contextlib.closing(Control(self.control)) as ctl:
+                ctl.authenticate(self.data / "control_auth_cookie")
+                answer = ctl.command("GETINFO status/bootstrap-phase")
+        except TimeoutError:
+            # Retry under the caller's bootstrap deadline with a fresh socket.
+            print(f"BOOTSTRAP {self.name}: control query timed out", flush=True)
+            return False
+        progress = re.search(r"PROGRESS=(\d+)", answer)
+        if progress and progress.group(1) != self.last_bootstrap:
+            self.last_bootstrap = progress.group(1)
+            print(f"BOOTSTRAP {self.name}: {self.last_bootstrap}%", flush=True)
+        return "PROGRESS=100" in answer
 
     def stop(self, force=False):
         if self.process and self.process.poll() is None:

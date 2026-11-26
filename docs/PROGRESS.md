@@ -937,9 +937,41 @@ A minimal probe as `pico-agent` reproduced both failures. A trace of
 failed calls showed `recv(..., 0) = EPERM` on ARM hard-float. The follow-up
 patch uses the existing allowance for i386 where ARM has native `recv`
 and `send`. The images with this patch and the Ethernet and state fixes
-must pass another physical test. The headless kernel disables Wi-Fi,
-Bluetooth, audio, graphics and media drivers.
+must pass another physical test. The first headless kernel removed
+Bluetooth, audio, graphics and media drivers. The vendor WLAN setting
+still selected the wireless stack, so the next kernel fragment disables
+both WLAN and wireless explicitly.
 
 The Windows project suite ran 199 tests, with 10 platform skips and exit
 status 0. The initial restricted invocation had permission failures.
 The successful repeat used the existing SDK and normal temporary paths.
+
+### Physical Peers with the ARM socket fix
+
+Both images built in `build-pico-8fe2acdac433733f042b`. The physical
+minimal candidate booted its exact WIC partitions from RAM. Ethernet
+DHCP, time synchronization and Tor worked with the packaged settings.
+The Windows Manager test paired over USB CDC-NCM and read authenticated
+100% bootstrap using SAFECOOKIE. Exact messages and ACKs passed both
+ways against local Windows Tor. The packaged CLI also added a contact
+and delivered the exact message through the board with a recipient ACK.
+Restarting the Tor systemd service changed its PID and preserved the
+onion hostname checksum. The identity was on the scratch ext4 partition.
+
+The two images and their hashes, manifests and SBOM are in
+`build/pico-firmware-yocto-8fe2acda`. The SquashFS root was 22,917,120
+bytes for minimal and 25,755,648 for baseline. Public nine-test and
+physical performance comparison must be reported separately.
+
+The first physical nine-test run returned four PASS, a bootstrap FAIL
+after a five-second control read timeout, and four BLOCKED tests. The
+runner now retries a timed-out control read under the existing bootstrap
+deadline and still requires authenticated 100% from both Tor processes.
+A focused check verified that SAFECOOKIE rejection remains a failure.
+On the physical retry, Tor A reached 100%. Tor B logged `ENOSPC` while
+writing its consensus to the scratch `/run` filesystem also used by the
+test runner. Preserve both logs and rerun with separate scratch capacity
+on `/tmp`. The image's `/state` was not implicated by this laboratory
+storage failure. The next firmware build uses `build-pico-34eaa73c3c771e65879c`
+and `pico-image-build-without-wlan.log`. Its Kconfig has WLAN and wireless
+disabled with CDC-NCM, SquashFS and seccomp retained.
