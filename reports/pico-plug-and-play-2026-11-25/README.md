@@ -10,7 +10,7 @@
 | Tor sandbox na dodávateľskom Linuxe | FAIL | Archivovaný ARM musl Tor pri `Sandbox 1` skončil pri vytváraní pracovných vlákien. Pre oddelený transportný test sa použil dočasný RAM beh s `Sandbox 0`. Obrazy Yocto naďalej požadujú `Sandbox 1`. |
 | Doska ↔ lokálny Tor, dočasný RAM test | PASS | Fyzická PICO a samostatná inštancia natívneho Toru na Windows sa spojili cez verejný v3 Onion Service. Test overil odtlačky Peers, presný text a potvrdenia doručenia v oboch smeroch. Predchádzajúce pokusy skončili SOCKS odmietnutím alebo časovým limitom. Opakované doručenie po výpadku, GUI a trvalý stav na novom obraze ostávajú otvorené. |
 | Predkompilovaný Manager a CLI | PASS | Archívy Windows 11 x64 a Linux x64 obsahujú .NET runtime, GUI a CLI. CLI prešlo spustením z každého archívu na Windows a Ubuntu vo WSL. `device status` z Windows archívu prečítal z fyzickej dosky 100 % bootstrap a v3 adresu. Natívne Ubuntu USB nebolo dostupné. |
-| Spustenie Windows GUI a stránka Peers | PASS | Zostavený Manager sa otvoril priamo v režime dosky. Overilo sa zobrazenie párovania a navigácia k Peers. Živá výmena správ cez grafické rozhranie sa v tomto teste nespúšťala. |
+| Windows GUI a doručenie správy | PASS | Finálny balík sa otvoril v režime dosky, zobrazil 100 % bootstrap z fyzickej PICO a odoslal skúšobnú správu cez Peers. Lokálny Windows Tor príjemcu overil presný text. V GUI sa po jeho ACK zobrazilo `Acknowledged`. Prvý pokus skončil s čakajúcou správou, keď vypršal čas dočasnej relácie. |
 | Projektová kontrola | PASS | `python scripts/check.py` na Windows vykonal 199 testov vrátane 10 preskočených. `python3 scripts/check_buildroot.py` v Ubuntu WSL načítal všetkých 15 konfigurácií a skončil s kódom 0. Hostiteľské zostavenia GUI a CLI boli bez varovaní a chýb. |
 | Druhá doska | Mimo rozsahu | Používateľ zúžil akceptáciu na jednu PICO a kompatibilný lokálny Tor. |
 | Fyzický eMMC obraz, porovnanie a deväť online skúšok | BLOCKED | Vyžaduje hotové obrazy, overený boot, obnovu a fyzické testy. Veľkosť obrazov, RAM, latencia a priepustnosť produktu sú `null`. |
@@ -42,7 +42,8 @@ BitBake rozpoznal oba ciele a spustil kompiláciu pod neprivilegovaným
 ostávajú otvorené. Pôvodný systém na eMMC sa pri RAM testoch nemenil.
 Fyzická doska spúšťa súčasný systém z `/dev/mmcblk0p2` na ext4. Na oddiele
 `mmcblk0p1` je bootovací FAT. Kandidáti Yocto používajú spoločný headless
-základ a `baseline` k nemu pridáva sieťové diagnostické nástroje.
+základ. `baseline` pridáva sieťové diagnostické nástroje a voliteľné
+IPFire GeoIP dáta s licenciou CC BY-SA 4.0 z pripnutého Tor archívu.
 Pripnutý zdrojový DTS deklaruje PICO-IMX6UL s QCA a základnou doskou PI.
 Kompatibilitu zostaveného DTB s revíziou B1 musí potvrdiť fyzický boot.
 Generický MX6ULL profil odporúča e-paper firmvér a dodávateľskú verziu
@@ -84,3 +85,5 @@ Konfigurácia zostaveného jadra má zapnuté SquashFS, XZ a CDC-NCM.
 Ďalší build zastavilo balenie voliteľného `expect`. Produkčné obrazy
 nepridávajú Yocto ptest závislosti. Projektové online kontroly ostávajú
 samostatnou povinnou podmienkou.
+Tor pre ARM prešiel konfiguráciou aj kompiláciou. Viditeľný QA problém s
+GeoIP súbormi rieši samostatný balík, ktorý sa pridáva iba do `baseline`.

@@ -866,3 +866,5 @@ The packaged Windows CLI added a contact and sent exact text through
 the PICO Tor client. It reported delivery after the native receiver's ACK.
 The refreshed Windows archive opened in Board mode and showed the Peers
 page on the physical PC. The refreshed Linux CLI started under Ubuntu WSL.
+The refreshed Windows GUI also showed `Acknowledged` for exact text sent
+through the direct USB cable and the board's Tor to the native receiver.

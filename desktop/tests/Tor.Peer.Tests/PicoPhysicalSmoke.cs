@@ -6,7 +6,7 @@ using Tor.Core;
 internal static partial class PublicTor
 {
     internal static async Task RunPicoAsync(string boardProfile, string localProfile, string localPackage,
-        string? pairingMarker = null, string? cli = null)
+        string? pairingMarker = null, string? cli = null, bool useGui = false)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(8));
         var token = deadline.Token;
@@ -45,7 +45,7 @@ internal static partial class PublicTor
         var localTransport = native.GetPeerTransport() ?? throw new CheckFailed("Missing native SOCKS transport.");
         if (cli is not null)
         {
-            await VerifyPicoCliSendAsync(cli, boardProfile, nativeProfiles, localTransport, nativeIdentity, boardIdentity, token);
+            await VerifyPicoSendAsync(cli, boardProfile, nativeProfiles, localTransport, nativeIdentity, boardIdentity, useGui, token);
             await StopVerifiedAsync(native, pid, token);
             return;
         }
@@ -94,11 +94,11 @@ internal static partial class PublicTor
         await StopVerifiedAsync(native, pid, token);
     }
 
-    private static async Task VerifyPicoCliSendAsync(string cli, string boardProfile, PeerProfileStore nativeProfiles,
-        IOnionPeerTransport localTransport, PeerIdentity nativeIdentity, PeerIdentity boardIdentity, CancellationToken token)
+    private static async Task VerifyPicoSendAsync(string cli, string boardProfile, PeerProfileStore nativeProfiles,
+        IOnionPeerTransport localTransport, PeerIdentity nativeIdentity, PeerIdentity boardIdentity, bool useGui, CancellationToken token)
     {
         string label = "Native CLI receiver " + nativeIdentity.Fingerprint[..8];
-        const string message = "physical PICO packaged CLI delivery";
+        string message = useGui ? "physical PICO packaged GUI delivery" : "physical PICO packaged CLI delivery";
         var contact = nativeProfiles.Pair(nativeIdentity, "PICO CLI", boardIdentity.Fingerprint, null, true);
         var delivery = nativeProfiles.OpenDelivery(nativeIdentity, contact);
         await using var host = await PeerHost.StartAsync(localTransport, nativeIdentity, boardIdentity.Fingerprint,
@@ -112,6 +112,17 @@ internal static partial class PublicTor
         var receive = ReceiveAsync();
         try
         {
+            if (useGui)
+            {
+                Console.WriteLine($"GUI_READY contact '{label}', message '{message}'");
+                var confirmed = ReadMarkerAsync(boardProfile, "gui-receipt", token);
+                await await Task.WhenAny(receive, confirmed);
+                Check.That(confirmed.IsCompletedSuccessfully && await confirmed == "delivered" &&
+                    delivery.Snapshot().Inbox.Any(item => item.Text == message),
+                    "Packaged GUI and native receiver did not both confirm exact delivery through PICO Tor.");
+                Console.WriteLine("PASS packaged GUI displayed delivery after the physical PICO peer received the exact message.");
+                return;
+            }
             var result = await RunCliAsync("peer", "send", label, message);
             bool delivered = result.Output.Trim() == "Delivered.";
             bool received = delivery.Snapshot().Inbox.Any(item => item.Text == message);

@@ -32,6 +32,11 @@ try
         await PublicTor.RunPicoAsync(pairedBoard, receiver, receiverPackage, cli: pairedCli);
         return 0;
     }
+    if (args is ["--pico-gui-smoke", "--approve-public-tor", var guiBoard, var guiLocal, var guiPackage, var guiPair, var guiCli])
+    {
+        await PublicTor.RunPicoAsync(guiBoard, guiLocal, guiPackage, guiPair, guiCli, useGui: true);
+        return 0;
+    }
     if (args is ["--offline"])
     {
         await Offline.RunAsync();
