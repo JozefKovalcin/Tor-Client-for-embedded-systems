@@ -58,6 +58,9 @@ link-local adresa ešte nedostupná. Gadget teraz najprv aktivuje rozhranie
 a pridá rezervovanú adresu bez čakania na DAD na izolovanom USB spoji.
 Na priamom kábli nasledoval úspešný mTLS, zobrazenie 100 % bootstrapu v CLI
 a presný text s potvrdeniami v oboch smeroch voči natívnemu Windows Toru.
+Predkompilovaný CLI pri opakovanom teste pridal kontakt a poslal presný
+text cez Tor dosky k lokálnemu Windows Toru. `Delivered.` nasledovalo po
+ACK od príjemcu. Prvý pokus o odoslanie cez CLI túto kontrolu nesplnil.
 Reštart dočasnej služby Tor zachoval tú istú `.onion` adresu v RAM. Boot
 nového obrazu s trvalou eMMC identitou ešte neprebehol.
 
@@ -68,3 +71,6 @@ adresám. [Pozorovania IETF k Windows IPv6 DNS](https://www.rfc-editor.org/rfc/r
 
 BitBake kontrola po vyradení voliteľných balíkov vyriešila 4 638 úloh
 pre oba ciele. Ide o dry run, kompilácia obrazov musí dobehnúť samostatne.
+Na existujúcom boot oddiele má doska `imx6ul-pico-pi-qca.dtb` a
+`baseboard=pi`. Recept na nový `uEnv.txt` vyžadoval explicitné prázdne
+`DISPLAY_INFO` aj pri headless obraze.

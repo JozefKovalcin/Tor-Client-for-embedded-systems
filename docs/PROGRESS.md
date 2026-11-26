@@ -862,3 +862,5 @@ against native Windows Tor. Restarting the temporary Tor process retained
 the same onion address. The default route and DNS on the existing Windows
 interface matched the pre-test state. Windows assigned only local routes
 and its automatic site-local DNS entries to the new USB interface.
+The packaged Windows CLI added a contact and sent exact text through
+the PICO Tor client. It reported delivery after the native receiver's ACK.

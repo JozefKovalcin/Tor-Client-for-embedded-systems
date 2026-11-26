@@ -22,6 +22,16 @@ try
         await PublicTor.RunPicoAsync(warmBoard, warmLocal, warmPackage, pairingMarker);
         return 0;
     }
+    if (args is ["--pico-cli-smoke", "--approve-public-tor", var cliBoard, var cliLocal, var cliPackage, var cliMarker, var cli])
+    {
+        await PublicTor.RunPicoAsync(cliBoard, cliLocal, cliPackage, cliMarker, cli);
+        return 0;
+    }
+    if (args is ["--pico-cli-smoke", "--approve-public-tor", var pairedBoard, var receiver, var receiverPackage, var pairedCli])
+    {
+        await PublicTor.RunPicoAsync(pairedBoard, receiver, receiverPackage, cli: pairedCli);
+        return 0;
+    }
     if (args is ["--offline"])
     {
         await Offline.RunAsync();
