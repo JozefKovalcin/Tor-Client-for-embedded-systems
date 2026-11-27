@@ -983,3 +983,20 @@ baseline and minimal are 118,577,152 and 115,738,624. The isolated physical
 benchmark runner uses `/tmp`, which measured 250,380 KiB of scratch
 capacity against the 100,152 KiB `/run` used by the interrupted retry.
 Both RAM boot payloads use the exact respective WIC partitions.
+
+### Final no-WLAN candidate on the physical PICO
+
+On 2026-11-27 the final minimal WIC booted again with its exact SquashFS
+and scratch ext4 partitions from RAM. `validation-minimal-peers-20261127-repeat`
+records exact messages and recipient acknowledgements both ways between the
+board and Windows local Tor. The packaged Windows CLI added a contact and
+then sent an acknowledged message. With the same paired profile, the rebuilt
+Windows GUI displayed `Running online`, `Authenticated with SAFECOOKIE`,
+`Circuit ready` and `100%`. Board mode uses the board's readiness status
+because its SOCKS port belongs to the board.
+
+The `pico-release-win-x64-board-ready` and `pico-release-linux-x64-board-ready`
+archives passed a complete check of their internal SHA-256 manifests.
+The Ubuntu-targeted CLI launched under WSL on Linux x64. Physical USB
+qualification on native Ubuntu remains open. The physical board-to-board
+test is outside the revised one-board scope.

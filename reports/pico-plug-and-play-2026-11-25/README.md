@@ -208,3 +208,21 @@ predmetom vlastnej akceptačnej skúšky.
 | --- | ---: | --- |
 | `baseline` | 118 577 152 | `9e2e2c1f575eb780723da1bb690fe18efeeb601d54f9cfbb253dba07063207fa` |
 | `minimal` | 115 738 624 | `b3adb15ce4eb033dd239a91ac1c06ab476980ac658e7d990f61fb0c7b3690c1d` |
+
+## Fyzická skúška finálneho minimalu 27. novembra
+
+Presné oddiely finálneho `minimal` obrazu opäť nabehli v RAM na
+PICO‑IMX6UL. Obe strany prijali presný testovací text aj potvrdenie
+doručenia medzi doskou a natívnym Windows Torom. Windows CLI pridalo
+kontakt a prijalo potvrdenie ďalšej testovacej správy. Nový Tor Manager
+v režime dosky zobrazil v tom istom spárovanom profile `Circuit ready`
+a bootstrap `100%`. Prenosové logy sú v
+`build/pico-firmware-yocto-34eaa73c/validation-minimal-peers-20261127-repeat`.
+
+| Balík v `build/` | Overené súbory | SHA-256 archívu |
+| --- | ---: | --- |
+| `pico-release-win-x64-board-ready/TorManager-PICO-win-x64.zip` | 291 | `4c6c424b12c280b538e3738a2339bec134d169c7185422c5f8a4722f73736dbb` |
+| `pico-release-linux-x64-board-ready/TorManager-PICO-linux-x64.tar.gz` | 289 | `208f54641d6c444e027d2a099839656b2772a96d9d79de1ac0ce521cfb451d01` |
+
+Každý zabalený súbor prešiel kontrolou voči manifestu. Linuxové CLI sa
+spustilo vo WSL. Fyzické pripojenie k natívnemu Ubuntu zostáva otvorené.

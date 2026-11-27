@@ -77,7 +77,8 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
     public bool LocalRouteReady => _snapshot.ControlStatus == TorControlStatus.Authenticated &&
         _snapshot.SessionStatus is TorSessionStatus.RunningOffline or TorSessionStatus.BootstrappingOnline or TorSessionStatus.RunningOnline;
     public bool NetworkRouteReady => IsOnline && LocalRouteReady && _snapshot.SessionStatus == TorSessionStatus.RunningOnline &&
-        _snapshot.Online is { SocksPort: > 0, CircuitEstablished: true, CanUseOnlineActions: true };
+        _snapshot.Online is { CircuitEstablished: true, CanUseOnlineActions: true } online &&
+        (BoardMode || online.SocksPort > 0);
     public string NetworkRouteStatus => !IsOnline ? "Network disabled" : NetworkRouteReady ? "Circuit ready" :
         _snapshot.SessionStatus switch
         {
@@ -134,9 +135,15 @@ internal sealed class OfflineTorViewModel : ObservableModel, IAsyncDisposable
     public string ProcessText => _snapshot.ProcessId is { } id
         ? FormattableString.Invariant($"PID {id}")
         : "No process ID reported";
-    public string BootstrapText => _snapshot.BootstrapPercent is { } percent
-        ? FormattableString.Invariant($"{percent}% · {_snapshot.BootstrapTag ?? "phase unavailable"}")
-        : "No bootstrap data received";
+    public string BootstrapText
+    {
+        get
+        {
+            if (_snapshot.BootstrapPercent is not { } percent) return "No bootstrap data received";
+            if (BoardMode && _snapshot.BootstrapTag is null) return FormattableString.Invariant($"{percent}%");
+            return FormattableString.Invariant($"{percent}% · {_snapshot.BootstrapTag ?? "phase unavailable"}");
+        }
+    }
     public string TaskText => CurrentTask is { } task ? $"{task.StateLabel} · {task.Phase}" : "No task recorded";
     public string OutcomeText => CurrentTask switch
     {
