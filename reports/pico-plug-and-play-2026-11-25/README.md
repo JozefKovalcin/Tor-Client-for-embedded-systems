@@ -253,3 +253,25 @@ Pôvodný U-Boot odmietol príkaz `bmode usb`. Sériový log zachytil návrat
 do toho istého U-Boot promptu a UUU nezachytil nové USB ROM zariadenie.
 Obnova štartom cez hardvérové nastavenie Serial Download ostáva na
 overenie. [Príručka výrobcu, kapitola 4](https://www.mouser.com/datasheet/2/608/technexion_05242017_PICO-PI-IMX6UL-1214939.pdf)
+
+## Rovnaká deväťtestová sada pre baseline a minimal
+
+Oba obrazy dosiahli na tej istej fyzickej doske zhodne 9 z 9 PASS.
+Porovnanie podľa nezmenených limitov projektu má výsledok `ACCEPTED`.
+Nasledujúce hodnoty sú z jedného páru behov z RAM, s rovnakým jadrom,
+Tor binárkou a verejnou sieťou. [Výsledky a kontrola limitov](physical-comparison.json)
+
+| Metrika | Baseline | Minimal |
+| --- | ---: | ---: |
+| Veľkosť celého WIC | 118 577 152 B | 115 738 624 B |
+| Veľkosť SquashFS | 25 755 648 B | 22 917 120 B |
+| Priemerné RSS Toru v pokoji | 86,31 MiB | 43,76 MiB |
+| Maximálne RSS Toru | 90,24 MiB | 47,97 MiB |
+| Verejný bootstrap | 130,58 s | 88,92 s |
+| Prvé onion spojenie | 14,07 s | 9,29 s |
+| Priepustnosť | 123 697 B/s | 132 285 B/s |
+| Priemerné CPU počas celého behu | 60,59 % | 86,06 % |
+
+Priemer CPU vychádza z celej skúšky a baseline strávil dlhší čas pri
+obnove onion spojenia. Logy behov, vrátane skorších pokusov, sú
+v `build/pico-firmware-yocto-34eaa73c`.

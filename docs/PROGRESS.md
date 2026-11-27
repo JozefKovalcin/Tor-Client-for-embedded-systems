@@ -1033,3 +1033,12 @@ did not enumerate and no candidate bootloader ran in that trial. Its
 serial and NXP UUU records are `rom-recovery-serial-bmode.log` and
 `rom-recovery-uuu-bmode.log`. Hardware Serial Download mode remains to
 be tested from cold boot. Production eMMC writes are pending recovery.
+
+The matched baseline run also passed all nine tests on the same PICO,
+with the same native runner, kernel, Tor executable, public network and
+scratch capacity. The [physical comparison](../reports/pico-plug-and-play-2026-11-25/physical-comparison.json)
+passed the repository's existing limits for size, RAM, bootstrap, first
+onion connection and throughput. Measured CPU increased from 60.59% to
+86.06%, averaged over each run's own elapsed time. Baseline took longer
+to complete reconnection, so those CPU averages reflect unequal run
+durations. The performance results describe one accepted physical pair.

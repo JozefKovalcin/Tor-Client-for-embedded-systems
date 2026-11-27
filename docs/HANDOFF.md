@@ -10,13 +10,15 @@ section in [PROGRESS](PROGRESS.md), the [PICO guide](PICO.md), and the
 
 The pinned Wrynose/TechNexion no-WLAN images are staged with SHA-256, SBOMs
 and manifests in `build/pico-firmware-yocto-34eaa73c`. The exact minimal
-image booted from RAM and passed the nine mandatory online tests. Windows
+image booted from RAM and passed the nine mandatory online tests. The
+matched baseline also passed all nine and the comparison passed the
+existing release limits. Windows
 CDC-NCM, paired Manager and CLI, and messages with recipient ACKs against
 Windows local Tor were exercised on the physical board. A local USB drive
 holds the verified original eMMC user and boot areas. A hardware Serial
 Download test is needed because the installed vendor U-Boot rejected
-`bmode usb`. Keep the original eMMC until recovery and comparison are
-verified. Keep both Yocto variants distinct from the historical x86
+`bmode usb`. Keep the original eMMC until cold recovery is verified.
+Keep both Yocto variants distinct from the historical x86
 `baseline` tag. The native Ubuntu USB and eMMC cold boot checks remain open.
 
 ## Windows product priority — 2026-11-18

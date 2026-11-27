@@ -1,0 +1,86 @@
+{
+  "platform": "physical PICO-IMX6UL, exact WIC partitions mounted from RAM",
+  "policy_sha256": "e07fafcca651f12544ba50ad052845e17a3df6e1e0243a359bc8c21ad6382552",
+  "decision": "ACCEPTED",
+  "outcomes": {
+    "baseline": {
+      "security_config": "PASS",
+      "tor_config": "PASS",
+      "tor_startup": "PASS",
+      "socks5": "PASS",
+      "public_bootstrap": "PASS",
+      "onion_v3": "PASS",
+      "two_node": "PASS",
+      "bidirectional_integrity": "PASS",
+      "reconnection": "PASS"
+    },
+    "minimal": {
+      "security_config": "PASS",
+      "tor_config": "PASS",
+      "tor_startup": "PASS",
+      "socks5": "PASS",
+      "public_bootstrap": "PASS",
+      "onion_v3": "PASS",
+      "two_node": "PASS",
+      "bidirectional_integrity": "PASS",
+      "reconnection": "PASS"
+    }
+  },
+  "metrics": {
+    "baseline": {
+      "startup_seconds": 41.512539330999985,
+      "bootstrap_seconds": 130.577620469,
+      "bootstrap_per_node_seconds": {
+        "A": 123.50266917699999,
+        "B": 130.577620469
+      },
+      "idle_rss_bytes": 90503372.8,
+      "idle_pss_bytes": 80620748.8,
+      "onion_connection_seconds": 14.074534884000002,
+      "throughput_bytes_per_second": 123696.94607999224,
+      "peak_process_rss_bytes": 94621696,
+      "peak_system_used_bytes": 341327872,
+      "cpu_percent": 60.593356517857636,
+      "persistent_storage_bytes": 16763245,
+      "tor_executable_bytes": 2416608,
+      "library_bytes": 24091340,
+      "kernel_bytes": 7911600,
+      "complete_image_bytes": 118577152,
+      "rootfs_bytes": 25755648
+    },
+    "minimal": {
+      "startup_seconds": 2.8836152039998524,
+      "bootstrap_seconds": 88.91715382500024,
+      "bootstrap_per_node_seconds": {
+        "A": 84.75316683700021,
+        "B": 88.91715382500024
+      },
+      "idle_rss_bytes": 45883684.571428575,
+      "idle_pss_bytes": 36237604.571428575,
+      "onion_connection_seconds": 9.289837523000188,
+      "throughput_bytes_per_second": 132285.1008679843,
+      "peak_process_rss_bytes": 50298880,
+      "peak_system_used_bytes": 294010880,
+      "cpu_percent": 86.0609429356204,
+      "persistent_storage_bytes": 16747336,
+      "tor_executable_bytes": 2416608,
+      "library_bytes": 24091340,
+      "kernel_bytes": 7911600,
+      "complete_image_bytes": 115738624,
+      "rootfs_bytes": 22917120
+    }
+  },
+  "differences": {
+    "tor_executable_bytes": 0.0,
+    "library_bytes": 0.0,
+    "kernel_bytes": 0.0,
+    "rootfs_bytes": 11.020992366412214,
+    "complete_image_bytes": 2.3938237275255188,
+    "idle_rss_bytes": 49.30168550422402,
+    "peak_process_rss_bytes": 46.842128046404916,
+    "bootstrap_seconds": 31.904752509937367,
+    "onion_connection_seconds": 33.99542081095043,
+    "throughput_bytes_per_second": 6.942899610826506
+  },
+  "reasons": []
+}

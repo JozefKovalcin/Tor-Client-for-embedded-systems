@@ -39,6 +39,12 @@ the unmounted eMMC. Verify the restored bytes against the backup SHA-256
 before booting the original system. The saved boot-area images cover
 separate damage to those areas.
 
+For the PICO-PI-IMX6UL carrier in the hardware manual, Serial Download
+uses J1 pins 1–2 and J4 pins 2–3. Normal eMMC boot uses J1 pins 2–3 and
+J4 pins 1–2. Disconnect USB power before moving any shunt and use the
+photos on pages 24–25 to verify the two positions. The recovery USB device
+is `15a2:007d`. [PICO-PI-IMX6UL hardware manual](https://fccid.io/m/6054623fb8a98bebf1a50e027cb81d0702b9823064f393b06dfd60872fb62bbd.pdf)
+
 ## Provision a board after boot and recovery have been verified
 
 Use the trusted physical console or the manufacturing environment.
