@@ -1009,3 +1009,27 @@ successfully and unmounted the drive. The raw images stay only in
 `pico-emmc-backup-2026-11-27-verified` on the user's USB drive. The serial
 completion is `build/pico-firmware-yocto-34eaa73c/original-emmc-backup-verified.log`.
 The comparison and isolated USB ROM recovery trial follow this backup.
+
+The final minimal image passed all nine mandatory tests on physical PICO
+from the RAM-backed WIC partitions. Both online processes reached 100%.
+The measured bootstrap was 88.92 s, first onion connection 9.29 s, network
+payload throughput 132,285 bytes/s, idle Tor RSS 45,883,685 bytes, and
+peak Tor process RSS 50,298,880 bytes. The payload integrity and
+reconnection tests both passed. Raw measurements are in
+`build/pico-firmware-yocto-34eaa73c/online-minimal-result.json`.
+One isolation attempt recorded a production Tor SIGTERM timeout. The
+runner began after serial inspection confirmed that no Tor process was
+left and the verified test fixture was available. The original timeout
+log stays in `online-minimal-isolation-failure.log`.
+
+Both images are headless. The minimal manifest has 93 packages against
+101 on baseline. The removed entries are `ethtool`, the six `iputils`
+entries and `tor-pico-geoip`. The compressed system shrank by 2,838,528
+bytes. The exact Tor executable, target libraries and kernel sizes are
+identical between profiles.
+
+The vendor U-Boot returned command usage for `bmode usb`. The USB ROM
+did not enumerate and no candidate bootloader ran in that trial. Its
+serial and NXP UUU records are `rom-recovery-serial-bmode.log` and
+`rom-recovery-uuu-bmode.log`. Hardware Serial Download mode remains to
+be tested from cold boot. Production eMMC writes are pending recovery.

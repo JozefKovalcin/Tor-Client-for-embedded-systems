@@ -235,3 +235,21 @@ hlavnú oblasť s 3 825 205 248 bajtmi aj obe bootovacie oblasti, každú
 s 2 097 152 bajtmi. Po overení sa kľúč odpojil v systéme dosky.
 Log `original-emmc-backup-verified.log` je pri obrazoch. Samotná záloha
 zostáva na kľúči pre obnovu.
+
+Na fyzickom PICO prešiel `minimal` všetkými deviatimi povinnými skúškami.
+Oba Tor procesy dosiahli verejný bootstrap 100 %. Prešli aj v3 onion,
+integrita dát v oboch smeroch a opätovné pripojenie. Bootstrap trval
+88,92 s, prvé onion spojenie 9,29 s a prenos 132 285 B/s. Priemerné
+RSS Toru v pokoji bolo 45 883 685 B, maximum 50 298 880 B. Presné
+výsledky sú v `online-minimal-result.json`. Pri príprave musel systemd
+po vypršaní limitu ukončiť produkčný proces. Izolovaná skúška sa
+spustila po overení, že žiadny proces Tor nezostal bežať.
+
+Oba obrazy sú bez grafiky a WLAN. Baseline má 101 balíkov, minimal 93.
+Rozdiel tvorí `ethtool`, šesť položiek `iputils` a `tor-pico-geoip`.
+Kompresia SquashFS a menší inventár ušetrili 2 838 528 B.
+
+Pôvodný U-Boot odmietol príkaz `bmode usb`. Sériový log zachytil návrat
+do toho istého U-Boot promptu a UUU nezachytil nové USB ROM zariadenie.
+Obnova štartom cez hardvérové nastavenie Serial Download ostáva na
+overenie. [Príručka výrobcu, kapitola 4](https://www.mouser.com/datasheet/2/608/technexion_05242017_PICO-PI-IMX6UL-1214939.pdf)

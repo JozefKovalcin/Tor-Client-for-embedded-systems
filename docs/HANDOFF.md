@@ -1,5 +1,24 @@
 # Technical handover
 
+## PICO appliance — 2026-11-27
+
+The active branch is `codex/pico-plug-and-play` in the isolated
+`build/pico-plug-and-play` worktree. The current physical scope is one PICO
+and a compatible peer using host-local Tor. Start with the latest PICO
+section in [PROGRESS](PROGRESS.md), the [PICO guide](PICO.md), and the
+[physical evidence inventory](../reports/pico-plug-and-play-2026-11-25/README.md).
+
+The pinned Wrynose/TechNexion no-WLAN images are staged with SHA-256, SBOMs
+and manifests in `build/pico-firmware-yocto-34eaa73c`. The exact minimal
+image booted from RAM and passed the nine mandatory online tests. Windows
+CDC-NCM, paired Manager and CLI, and messages with recipient ACKs against
+Windows local Tor were exercised on the physical board. A local USB drive
+holds the verified original eMMC user and boot areas. A hardware Serial
+Download test is needed because the installed vendor U-Boot rejected
+`bmode usb`. Keep the original eMMC until recovery and comparison are
+verified. Keep both Yocto variants distinct from the historical x86
+`baseline` tag. The native Ubuntu USB and eMMC cold boot checks remain open.
+
 ## Windows product priority — 2026-11-18
 
 The current product milestone is the Windows x64 Tor Manager. TASK 09 adds an
