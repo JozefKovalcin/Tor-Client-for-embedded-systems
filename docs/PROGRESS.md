@@ -997,6 +997,15 @@ because its SOCKS port belongs to the board.
 
 The `pico-release-win-x64-board-ready` and `pico-release-linux-x64-board-ready`
 archives passed a complete check of their internal SHA-256 manifests.
-The Ubuntu-targeted CLI launched under WSL on Linux x64. Physical USB
-qualification on native Ubuntu remains open. The physical board-to-board
-test is outside the revised one-board scope.
+The Ubuntu-targeted CLI printed help and the GUI stayed running under
+Xvfb for the 13-second launch smoke test on Ubuntu 24.04.5 x64 under WSL.
+Physical USB qualification on native Ubuntu remains open. The physical
+board-to-board test is outside the revised one-board scope.
+
+The original eMMC backup on the local USB drive was verified on 2026-11-27.
+The source and backup SHA-256 matched for the 3,825,205,248-byte user area
+and for both 2,097,152-byte boot areas. The verification unit exited
+successfully and unmounted the drive. The raw images stay only in
+`pico-emmc-backup-2026-11-27-verified` on the user's USB drive. The serial
+completion is `build/pico-firmware-yocto-34eaa73c/original-emmc-backup-verified.log`.
+The comparison and isolated USB ROM recovery trial follow this backup.

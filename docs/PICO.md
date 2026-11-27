@@ -20,6 +20,25 @@ partition. Tor state and board trust use separate private directories on
 that partition. Windows and Linux desktop archives are made with
 `python3 desktop/packaging/pack_pico_manager.py OUTPUT` on each host.
 
+## Preserve the original eMMC before deployment
+
+Boot a temporary Linux system into RAM and confirm that no eMMC partition
+is mounted. Identify the board's eMMC and the backup media before copying
+the full eMMC user area and both boot areas to the removable media. Record
+the byte count and source SHA-256 for each area. Check the backup files
+against those hashes, flush writes and unmount the backup media. Keep the
+backup local because it contains the original system and its private data.
+
+Verify that the board can enter its USB Serial Download mode and load
+SPL and U-Boot into RAM without using eMMC. Boot the temporary Linux
+system from that U-Boot and confirm that it can read the backup media
+and see the eMMC. The appliance WIC targets the user area. For rollback,
+boot that same recovery environment, recheck all backup hashes, confirm
+the target capacity, and restore the entire original user-area image to
+the unmounted eMMC. Verify the restored bytes against the backup SHA-256
+before booting the original system. The saved boot-area images cover
+separate damage to those areas.
+
 ## Provision a board after boot and recovery have been verified
 
 Use the trusted physical console or the manufacturing environment.

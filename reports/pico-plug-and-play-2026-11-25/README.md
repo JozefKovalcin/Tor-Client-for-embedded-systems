@@ -224,5 +224,14 @@ a bootstrap `100%`. Prenosové logy sú v
 | `pico-release-win-x64-board-ready/TorManager-PICO-win-x64.zip` | 291 | `4c6c424b12c280b538e3738a2339bec134d169c7185422c5f8a4722f73736dbb` |
 | `pico-release-linux-x64-board-ready/TorManager-PICO-linux-x64.tar.gz` | 289 | `208f54641d6c444e027d2a099839656b2772a96d9d79de1ac0ce521cfb451d01` |
 
-Každý zabalený súbor prešiel kontrolou voči manifestu. Linuxové CLI sa
-spustilo vo WSL. Fyzické pripojenie k natívnemu Ubuntu zostáva otvorené.
+Každý zabalený súbor prešiel kontrolou voči manifestu. Linuxové CLI
+vypísalo pomoc a GUI zostalo spustené počas 13-sekundovej skúšky cez
+Xvfb na Ubuntu 24.04.5 x64 vo WSL. Fyzické pripojenie k natívnemu Ubuntu
+zostáva otvorené.
+
+Na lokálnom USB kľúči je overená záloha v priečinku
+`pico-emmc-backup-2026-11-27-verified`. SHA-256 sa zhoduje s eMMC pre
+hlavnú oblasť s 3 825 205 248 bajtmi aj obe bootovacie oblasti, každú
+s 2 097 152 bajtmi. Po overení sa kľúč odpojil v systéme dosky.
+Log `original-emmc-backup-verified.log` je pri obrazoch. Samotná záloha
+zostáva na kľúči pre obnovu.
