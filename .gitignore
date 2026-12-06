@@ -26,3 +26,6 @@ __pycache__/
 *.log
 
 /reports/references/
+
+# Local agent instructions
+/AGENTS.md
