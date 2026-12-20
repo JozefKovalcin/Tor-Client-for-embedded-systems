@@ -44,7 +44,9 @@ def check():
     if sys.platform == "linux":
         for path in [*ROOT.glob("scripts/*.sh"), *ROOT.glob("br2-external/board/qemu/*.sh"),
                      ROOT / "br2-external/board/qemu/overlay/etc/init.d/S99tor-validation"]:
-            subprocess.run(["sh", "-n", str(path)], check=True)
+            first_line = path.read_text(encoding="utf-8", errors="ignore").splitlines()[:1]
+            shell = "bash" if first_line and "bash" in first_line[0] else "sh"
+            subprocess.run([shell, "-n", str(path)], check=True)
         if shutil.which("shellcheck"):
             subprocess.run(["shellcheck", "scripts/validate.sh", "br2-external/board/qemu/post-build.sh",
                             "br2-external/board/qemu/overlay/etc/init.d/S99tor-validation"], cwd=ROOT, check=True)
