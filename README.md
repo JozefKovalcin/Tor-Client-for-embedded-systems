@@ -5,6 +5,8 @@
 
 Reproducible **Buildroot** embedded Linux builds, **QEMU** target validation, footprint/performance regression tracking, and a packaged **native Windows x64 Tor Manager** for running minimal Tor clients in constrained environments.
 
+> **Active v2 Preview (`v2-pico-yocto`):** Hardware appliance work targeting PICO-IMX6UL — custom Yocto images, a Go device agent (`device/pico-agent`), and a .NET desktop/CLI manager with pinned-TLS USB pairing (9/9 physical-hardware tests passing on RAM boot; eMMC cold-boot verification in progress) — is published on the [`v2-pico-yocto`](https://github.com/JozefKovalcin/Tor-Client-for-embedded-systems/tree/v2-pico-yocto) branch.
+
 ---
 
 ## Validated Builds & Measured Results
